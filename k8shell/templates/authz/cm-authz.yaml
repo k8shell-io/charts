@@ -36,7 +36,7 @@ data:
 
     policy:
       directory: /app/policies
-      default: |
+      defaultPolicy: |
         {{- .Values.authz.defaultPolicy | nindent 8 }}
 
     nats:
