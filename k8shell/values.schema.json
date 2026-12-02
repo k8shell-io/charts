@@ -821,8 +821,19 @@
                 "schedule": {
                     "type": "object",
                     "additionalProperties": false,
-                    "description": "How workspace run schedules are read.",
+                    "description": "How workspace run schedules are read and enforced.",
                     "properties": {
+                        "enforcement": {
+                            "type": "string",
+                            "enum": ["enforce", "dry-run", "off"],
+                            "default": "enforce",
+                            "description": "enforce: warn, stop and delete workspaces as their schedule says; dry-run: only log it; off: no background enforcement (a schedule still decides whether a workspace may start)."
+                        },
+                        "interval": {
+                            "type": "string",
+                            "default": "",
+                            "description": "How often schedules are checked, as a duration of at least 1s. Empty: 30s."
+                        },
                         "timezone": {
                             "type": "string",
                             "default": ""

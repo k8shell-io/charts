@@ -482,8 +482,17 @@ provisioner:
   # when a workspace is provisioned again.
   liveResize: true
 
-  # schedule: how workspace run schedules (blueprint `schedule`) are read.
+  # schedule: how workspace run schedules (blueprint `schedule`) are read and
+  # enforced.
   schedule:
+    # enforcement: "enforce" warns users when a workspace's schedule ends,
+    # stops the workspace after its stop grace period and deletes it after its
+    # terminate grace period; "dry-run" only logs what it would do; "off" acts
+    # on nothing in the background (a schedule still decides whether a
+    # workspace may be started)
+    enforcement: "enforce"
+    # how often schedules are checked (e.g. "1m", at least "1s"); empty: 30s
+    interval: ""
     # IANA zone (e.g. "Europe/Prague") for schedule times without an offset,
     # unless the blueprint sets its own; empty: the provisioner's local zone
     # (UTC in the container)

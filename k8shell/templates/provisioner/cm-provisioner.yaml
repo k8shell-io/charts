@@ -68,10 +68,16 @@ data:
     {{- end }}
 
     {{- /* Workspace run schedules: only the settings that are set, the provisioner
-    defaults the rest (local zone, 1h). */}}
+    defaults the rest (enforce, 30s, local zone, 1h). */}}
     {{- with .Values.provisioner.schedule }}
-    {{- if or .timezone .forceStartDuration }}
+    {{- if or .enforcement .interval .timezone .forceStartDuration }}
     schedule:
+      {{- with .enforcement }}
+      enforcement: {{ . | quote }}
+      {{- end }}
+      {{- with .interval }}
+      interval: {{ . | quote }}
+      {{- end }}
       {{- with .timezone }}
       timezone: {{ . | quote }}
       {{- end }}
