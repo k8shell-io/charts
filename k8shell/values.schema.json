@@ -998,6 +998,189 @@
                         }
                     }
                 },
+                "clusters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "Clusters: Kamaji control planes in the organization namespaces, workers on cluster hosts running the k8shell host agent.",
+                    "properties": {
+                        "enabled": {
+                            "type": "boolean",
+                            "default": false
+                        },
+                        "maxPerUser": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "default": 1
+                        },
+                        "agentSecret": {
+                            "type": "string",
+                            "default": "hostagent-client"
+                        },
+                        "hosts": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "name",
+                                    "address"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "address": {
+                                        "type": "string"
+                                    },
+                                    "organizations": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "controlPlane": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "address": {
+                                    "type": "string"
+                                },
+                                "nodePortRange": {
+                                    "type": "string"
+                                },
+                                "dataStore": {
+                                    "type": "string"
+                                },
+                                "serviceCIDR": {
+                                    "type": "string"
+                                },
+                                "podCIDR": {
+                                    "type": "string"
+                                },
+                                "podPidsLimit": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                }
+                            }
+                        },
+                        "images": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        },
+                        "dnsServers": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "reconcileInterval": {
+                            "type": "string"
+                        },
+                        "workerRestartAfter": {
+                            "type": "string"
+                        },
+                        "workerReplaceAfter": {
+                            "type": "string"
+                        },
+                        "ingress": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "description": "In-cluster route to each cluster's ingress controller: a Service <id>-ingress in the organization namespace, reachable from the owner's workspaces, whose endpoints are the workers at nodePort.",
+                            "properties": {
+                                "enabled": {
+                                    "type": "boolean",
+                                    "default": true
+                                },
+                                "nodePort": {
+                                    "type": "integer",
+                                    "minimum": 30000,
+                                    "maximum": 32767,
+                                    "default": 30080
+                                }
+                            }
+                        },
+                        "plans": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "name",
+                                    "kubernetesVersion",
+                                    "workers",
+                                    "cpus",
+                                    "memory",
+                                    "disk"
+                                ],
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "description": {
+                                        "type": "string"
+                                    },
+                                    "kubernetesVersion": {
+                                        "type": "string"
+                                    },
+                                    "workers": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    },
+                                    "cpus": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    },
+                                    "memory": {
+                                        "type": "string"
+                                    },
+                                    "disk": {
+                                        "type": "string"
+                                    },
+                                    "rootDisk": {
+                                        "type": "string"
+                                    },
+                                    "pidsLimit": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                    },
+                                    "io": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "properties": {
+                                            "readBytesPerSecond": {
+                                                "type": "string"
+                                            },
+                                            "writeBytesPerSecond": {
+                                                "type": "string"
+                                            },
+                                            "readIOPS": {
+                                                "type": "integer",
+                                                "minimum": 0
+                                            },
+                                            "writeIOPS": {
+                                                "type": "integer",
+                                                "minimum": 0
+                                            }
+                                        }
+                                    },
+                                    "addons": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+                                        },
+                                        "uniqueItems": true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
                 "extraEnv": {
                     "type": "array",
                     "items": {
@@ -1065,6 +1248,12 @@
                     "type": "object",
                     "additionalProperties": false,
                     "properties": {
+                        "name": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_.-]+$",
+                            "default": "k8shell-session",
+                            "description": "Name of the session cookie."
+                        },
                         "secure": {
                             "type": "boolean"
                         },

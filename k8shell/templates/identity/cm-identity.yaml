@@ -107,7 +107,14 @@ data:
     {{- end }}
 
     {{- /* created at startup if missing, before the onboarding rules */}}
-    {{- with .Values.identity.roles }}
+    {{- $roles := .Values.identity.roles | default list }}
+    {{- $declared := false }}
+    {{- range $roles }}{{ if eq .name "clusters" }}{{ $declared = true }}{{ end }}{{ end }}
+    {{- if and (.Values.provisioner.clusters | default dict).enabled (not $declared) }}
+    {{- /* clusters: the role the default policies give clusters to (cluster.rego) */}}
+    {{- $roles = append $roles (dict "name" "clusters" "description" "Create and use own clusters") }}
+    {{- end }}
+    {{- with $roles }}
     roles:
       {{- toYaml . | nindent 6 }}
     {{- end }}
