@@ -126,6 +126,11 @@ spec:
         - name: jwt-issuer
           mountPath: /run/secrets/jwt-issuer
           readOnly: true
+        {{- if (.Values.provisioner.clusters | default dict).enabled }}
+        - name: hostagent-client
+          mountPath: /etc/k8shell/hostagent
+          readOnly: true
+        {{- end }}
       volumes:
       - name: provisioner-config
         configMap:
@@ -175,6 +180,13 @@ spec:
       - name: ca-cert
         secret:
           secretName: k8shell-cluster-ca
+      {{- end }}
+      {{- with .Values.provisioner.clusters }}
+      {{- if .enabled }}
+      - name: hostagent-client
+        secret:
+          secretName: {{ .agentSecret | default "hostagent-client" }}
+      {{- end }}
       {{- end }}
       - name: jwt-issuer
         projected:
