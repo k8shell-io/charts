@@ -617,8 +617,13 @@ provisioner:
       nodePortRange: ""
       # Kamaji DataStore; empty for Kamaji's default
       dataStore: ""
-    # node image per Kubernetes version, e.g. v1.35.11: <registry>/cluster-node:v1.35.11
-    images: {}
+    # node image per Kubernetes version: cluster-node from k8shell-io/hostagent,
+    # tagged v<Kubernetes version>-<hostagent version> (k8shell-io/k8shell#61).
+    # The hosts pull it themselves: for this internal registry they need its
+    # credentials (the host agent's registryAuth); the release chart points to
+    # the public ghcr.io copy.
+    images:
+      v1.35.11: registry.k8shell.io/k8shell-base/cluster-node:v1.35.11-0.1.0
     # DNS servers of the workers; empty for the hosts' own
     dnsServers: []
     # how often clusters are reconciled; empty for 30s
