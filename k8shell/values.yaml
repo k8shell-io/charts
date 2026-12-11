@@ -393,8 +393,8 @@ provisioner:
     image:
       repository: registry.k8shell.io/k8shell-base/k8shelld
       # multi-arch (linux/amd64, linux/arm64) from v0.17.7; devrun (hot reload in
-      # injected workspaces) from v0.17.8
-      tag: v0.17.8
+      # injected workspaces) from v0.17.8; kbox cluster from v0.17.9
+      tag: v0.17.9
 
   # blueprintsConfigMap is the name of an existing ConfigMap with blueprint
   # files that replaces the chart's defaults (the ConfigMap blueprint-base-files
@@ -482,8 +482,17 @@ provisioner:
   # when a workspace is provisioned again.
   liveResize: true
 
-  # schedule: how workspace run schedules (blueprint `schedule`) are read.
+  # schedule: how workspace run schedules (blueprint `schedule`) are read and
+  # enforced.
   schedule:
+    # enforcement: "enforce" warns users when a workspace's schedule ends,
+    # stops the workspace after its stop grace period and deletes it after its
+    # terminate grace period; "dry-run" only logs what it would do; "off" acts
+    # on nothing in the background (a schedule still decides whether a
+    # workspace may be started)
+    enforcement: "enforce"
+    # how often schedules are checked (e.g. "1m", at least "1s"); empty: 30s
+    interval: ""
     # IANA zone (e.g. "Europe/Prague") for schedule times without an offset,
     # unless the blueprint sets its own; empty: the provisioner's local zone
     # (UTC in the container)
@@ -586,6 +595,60 @@ provisioner:
   # - name: MY_VAR
   #   value: "my-value"
 
+  # Clusters (k8shell#52): users' own Kubernetes clusters, a Kamaji
+  # control plane in the organization's namespace and workers on cluster
+  # hosts (VMs with Docker, Sysbox and the k8shell host agent). Needs Kamaji
+  # installed; the provisioner keeps them off with a warning otherwise.
+  clusters:
+    enabled: false
+    # clusters a user may own at a time
+    maxPerUser: 1
+    # Secret in the release namespace with the provisioner's client certificate
+    # for the host agents (tls.crt, tls.key, and ca.crt: the agents' CA)
+    agentSecret: hostagent-client
+    # cluster hosts: name, address (host:port of the agent), organizations
+    # (names, or "*" for all)
+    hosts: []
+    controlPlane:
+      # IP of a cluster node the hosts reach the control planes' NodePorts at
+      # (never a public address)
+      address: ""
+      # NodePorts the control planes use, "min-max"
+      nodePortRange: ""
+      # Kamaji DataStore; empty for Kamaji's default
+      dataStore: ""
+    # node image per Kubernetes version: cluster-node from k8shell-io/hostagent,
+    # tagged v<Kubernetes version>-<hostagent version> (k8shell-io/k8shell#61).
+    # The hosts pull it themselves: for this internal registry they need its
+    # credentials (the host agent's registryAuth); the release chart points to
+    # the public ghcr.io copy.
+    images:
+      v1.35.11: registry.k8shell.io/k8shell-base/cluster-node:v1.35.11-0.1.0
+    # DNS servers of the workers; empty for the hosts' own
+    dnsServers: []
+    # how often clusters are reconciled; empty for 30s
+    reconcileInterval: ""
+    # self-healing: a worker that stays stopped, or whose node stays not
+    # Ready, is restarted after workerRestartAfter, and replaced (a new worker,
+    # its disk lost) if it still isn't healthy workerReplaceAfter later;
+    # empty for 5m each
+    workerRestartAfter: ""
+    workerReplaceAfter: ""
+    # plans users choose from: name, description, kubernetesVersion, workers,
+    # cpus, memory, disk, and optionally rootDisk, pidsLimit and io
+    # (readBytesPerSecond, writeBytesPerSecond, readIOPS, writeIOPS) and
+    # addons: add-on sets installed into the plan's clusters by Sveltos (must
+    # be installed), each a ClusterProfile selecting the label
+    # addons.k8shell.io/<set>: "true"
+    plans: []
+    # the owner's workspaces reach a cluster's ingress controller at
+    # http://<id>-ingress.<namespace>.svc (needs routed workers: a worker
+    # block on the cluster host); the plans' add-ons expose the controller's
+    # HTTP port as this NodePort
+    ingress:
+      enabled: true
+      nodePort: 30080
+
 
 
 # frontend serves the k8shell web UI.
@@ -598,6 +661,11 @@ frontend:
   scheme: "http"
   host: "localtest.me"
   sessionCookie:
+    # name of the session cookie; change it when this k8shell runs where
+    # another k8shell's cookie also arrives (e.g. inside a cluster,
+    # behind the outer k8shell's browser route, which removes its own cookie
+    # by name)
+    name: k8shell-session
     secure: false
     httpOnly: true
     sameSite: Strict

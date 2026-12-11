@@ -67,6 +67,11 @@ inject_role := "developer"
 # rules of the identity providers, not by the policies
 git_workspace_role := "git-workspace"
 
+# cluster_role is the role that lets a user create clusters
+# for themselves (cluster.rego); the chart creates it in identity when
+# provisioner.clusters is on
+cluster_role := "clusters"
+
 # true if user was onboarded through an external identity provider
 # ("idp.k8shell.io/<provider>", not identity's own user file) and holds the
 # git_workspace_role; providers without a repository catalog simply have
