@@ -56,6 +56,25 @@ jobs:
           HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
           GHCR_TOKEN: ${{ secrets.GHCR_PUSH_TOKEN }}
         run: |
+          # An organization secret this repository may not use arrives empty,
+          # and the logins below do not check the credentials, so check them
+          # here, in dry runs too (k8shell-io/k8shell#62).
+          missing=""
+          [ -n "$INTERNAL" ] || missing="$missing REGISTRY_EXT"
+          [ -n "$HARBOR_USER" ] || missing="$missing HARBOR_USER"
+          [ -n "$HARBOR_PASSWORD" ] || missing="$missing HARBOR_PASSWORD"
+          [ -n "$GHCR_TOKEN" ] || missing="$missing GHCR_PUSH_TOKEN"
+          if [ -n "$missing" ]; then
+            echo "::error::empty organization secrets:$missing (give this repository access to them)"
+            exit 1
+          fi
+          headers=$(curl -fsS -o /dev/null -D - -H "Authorization: Bearer $GHCR_TOKEN" https://api.github.com/user) \
+            || { echo "::error::GitHub rejected GHCR_PUSH_TOKEN (expired or revoked?)"; exit 1; }
+          scopes=$(printf '%s\n' "$headers" | tr -d '\r' | awk -F': ' 'tolower($1) == "x-oauth-scopes" { print $2 }')
+          case ", $scopes," in
+            *", write:packages,"*) ;;
+            *) echo "::error::GHCR_PUSH_TOKEN lacks the write:packages scope (has: ${scopes:-none})"; exit 1 ;;
+          esac
           printf '%s' "$HARBOR_PASSWORD" | helm registry login "$INTERNAL" -u "$HARBOR_USER" --password-stdin
           printf '%s' "$HARBOR_PASSWORD" | crane auth login "$INTERNAL" -u "$HARBOR_USER" --password-stdin
           printf '%s' "$GHCR_TOKEN" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
