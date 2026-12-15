@@ -1001,7 +1001,7 @@
                 "clusters": {
                     "type": "object",
                     "additionalProperties": false,
-                    "description": "Clusters: Kamaji control planes in the organization namespaces, workers on cluster hosts running the k8shell host agent.",
+                    "description": "Clusters: Kamaji control planes in the organization namespaces, workers on the organization's machines running the k8shell host agent.",
                     "properties": {
                         "enabled": {
                             "type": "boolean",
@@ -1016,28 +1016,28 @@
                             "type": "string",
                             "default": "hostagent-client"
                         },
-                        "hosts": {
-                            "type": "array",
-                            "items": {
-                                "type": "object",
-                                "additionalProperties": false,
-                                "required": [
-                                    "name",
-                                    "address"
-                                ],
-                                "properties": {
-                                    "name": {
-                                        "type": "string"
-                                    },
-                                    "address": {
-                                        "type": "string"
-                                    },
-                                    "organizations": {
-                                        "type": "array",
-                                        "items": {
-                                            "type": "string"
-                                        }
-                                    }
+                        "agentIssuer": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "description": "cert-manager issuer of the agents' CA; signs the machines' agent certificates when they enrol.",
+                            "properties": {
+                                "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                        "ClusterIssuer",
+                                        "Issuer"
+                                    ],
+                                    "default": "ClusterIssuer"
+                                },
+                                "name": {
+                                    "type": "string",
+                                    "default": ""
+                                },
+                                "duration": {
+                                    "type": "string",
+                                    "pattern": "^([0-9]+(\\.[0-9]+)?(h|m|s))+$",
+                                    "default": "2160h",
+                                    "description": "Lifetime of the agents' certificates (at least 1h); renewed when a third is left."
                                 }
                             }
                         },
