@@ -148,11 +148,17 @@ data:
     {{- if .enabled }}
     # clusters (values provisioner.clusters)
     clusters:
-      {{- toYaml (omit . "agentSecret") | nindent 6 }}
+      {{- toYaml (omit . "agentSecret" "agentIssuer") | nindent 6 }}
       agentTLS:
         cert: /etc/k8shell/hostagent/tls.crt
         key: /etc/k8shell/hostagent/tls.key
         ca: /etc/k8shell/hostagent/ca.crt
+        {{- with .agentIssuer }}
+        issuer:
+          kind: {{ .kind | default "ClusterIssuer" }}
+          name: {{ .name | default "" | quote }}
+          duration: {{ .duration | default "2160h" | quote }}
+        {{- end }}
     {{- end }}
     {{- end }}
 

@@ -596,9 +596,10 @@ provisioner:
   #   value: "my-value"
 
   # Clusters (k8shell#52): users' own Kubernetes clusters, a Kamaji
-  # control plane in the organization's namespace and workers on cluster
-  # hosts (VMs with Docker, Sysbox and the k8shell host agent). Needs Kamaji
-  # installed; the provisioner keeps them off with a warning otherwise.
+  # control plane in the organization's namespace and workers on the
+  # organization's machines (VMs with Docker, Sysbox and the k8shell host
+  # agent, registered under Machines). Needs Kamaji and the database; the
+  # provisioner keeps them off with a warning otherwise.
   clusters:
     enabled: false
     # clusters a user may own at a time
@@ -606,9 +607,16 @@ provisioner:
     # Secret in the release namespace with the provisioner's client certificate
     # for the host agents (tls.crt, tls.key, and ca.crt: the agents' CA)
     agentSecret: hostagent-client
-    # cluster hosts: name, address (host:port of the agent), organizations
-    # (names, or "*" for all)
-    hosts: []
+    # cert-manager issuer of the agents' CA (the CA in agentSecret's ca.crt):
+    # it signs the certificates of the machines' host agents when they
+    # enrol. Without a name machines can't enrol. kind: ClusterIssuer or
+    # Issuer (in the release namespace).
+    agentIssuer:
+      kind: ClusterIssuer
+      name: ""
+      # how long the agents' certificates are valid (at least 1h); they are
+      # renewed when a third is left
+      duration: 2160h
     controlPlane:
       # IP of a cluster node the hosts reach the control planes' NodePorts at
       # (never a public address)
