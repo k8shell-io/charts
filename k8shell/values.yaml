@@ -647,7 +647,10 @@ provisioner:
     # (readBytesPerSecond, writeBytesPerSecond, readIOPS, writeIOPS) and
     # addons: add-on sets installed into the plan's clusters by Sveltos (must
     # be installed), each a ClusterProfile selecting the label
-    # addons.k8shell.io/<set>: "true"
+    # addons.k8shell.io/<set>: "true"; controlPlane sets the resources of the
+    # plan's control plane pods (apiServer, controllerManager, scheduler: cpu,
+    # memory, memoryLimit), each defaulting to 250m/512Mi/1Gi, 100m/128Mi/256Mi
+    # and 50m/64Mi/128Mi; smaller requests fit more small clusters
     plans: []
     # the owner's workspaces reach a cluster's ingress controller at
     # http://<id>-ingress.<namespace>.svc (needs routed workers: a worker
