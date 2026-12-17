@@ -16,6 +16,31 @@ allow if {
     input.action != "cluster:proxy"
 }
 
+# --- clusterplans:write, clusterplans:list (k8shell#66) ---
+#
+# An organization's cluster plans, and the roles that may use them: admins
+# manage any organization's (the rule above), org-admins their own's. Which
+# plans a user may create clusters from is the plans' roles, enforced by the
+# API server.
+
+allow if {
+    input.action == "clusterplans:write"
+    common.is_org_admin(input.subject)
+    input.resource.attributes.org == input.subject.org
+}
+
+# clusterplans:list: the plans of every organization for admins (the rule
+# above), of their own organization for org-admins (the obligation)
+allow if {
+    input.action == "clusterplans:list"
+    common.is_org_admin(input.subject)
+}
+
+obligations["org"] := input.subject.org if {
+    input.action == "clusterplans:list"
+    not common.is_admin(input.subject)
+}
+
 # a user holding the role creates a cluster for themselves
 allow if {
     input.action == "cluster:create"
