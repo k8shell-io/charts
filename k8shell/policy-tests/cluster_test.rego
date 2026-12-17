@@ -125,3 +125,43 @@ test_proxy_owner_only if {
     not allowed(tc_input("cluster:proxy", "carol", "alice"))
     not allowed(tc_input("cluster:proxy", "devadm", "alice"))
 }
+
+plans_input(who, org) := {
+    "action": "clusterplans:write",
+    "subject": tc_subject(who),
+    "resource": {"type": "clusterplan", "attributes": {"org": org}},
+    "context": {},
+}
+
+test_admin_manages_any_organizations_plans if {
+    allowed(plans_input("root", "acme"))
+    allowed(plans_input("root", "globex"))
+}
+
+test_org_admin_manages_own_organizations_plans if allowed(plans_input("orga", "acme"))
+
+test_org_admin_not_other_organizations_plans if not allowed(plans_input("orga", "globex"))
+
+test_users_do_not_manage_plans if {
+    not allowed(plans_input("alice", "acme"))
+    not allowed(plans_input("dave", "acme"))
+}
+
+plans_list_input(who) := {
+    "action": "clusterplans:list",
+    "subject": tc_subject(who),
+    "resource": {"type": "clusterplan", "attributes": {"org": ""}},
+    "context": {},
+}
+
+test_admin_lists_every_organizations_plans if {
+    allowed(plans_list_input("root"))
+    not obligations(plans_list_input("root")).org
+}
+
+test_org_admin_lists_own_organizations_plans if {
+    allowed(plans_list_input("orga"))
+    obligations(plans_list_input("orga")).org == "acme"
+}
+
+test_users_do_not_list_plans if not allowed(plans_list_input("alice"))
