@@ -147,7 +147,9 @@ provisioner:
 
 On clusters with Cilium, workspaces also need CiliumNetworkPolicies, which
 Cilium doesn't add to `admin` by default: a cluster admin aggregates them
-first. `k8shell/rbac-tests/run.sh` checks which cluster-scoped objects each
+first. Clusters (`provisioner.clusters.enabled`, default
+`false`) add rights on Kamaji's TenantControlPlanes, which `admin` doesn't
+include either. `k8shell/rbac-tests/run.sh` checks which cluster-scoped objects each
 combination renders. `bin/quickstart.sh` finds out which of these
 installations your permissions allow and sets the values for you.
 

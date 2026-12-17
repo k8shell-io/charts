@@ -12,16 +12,17 @@ allow if {
     common.is_admin(input.subject)
 }
 
-# org-admins can create, update, or delete announcements that apply to their
-# own org — membership, not equality, so an announcement scoped to their org
-# alongside others is still theirs to touch as long as their org is one of
-# the targets. An empty/global orgs has no members, so it's naturally
-# excluded. See the "orgs" contract note for why this is the announcement's
-# requested scope on create but its current scope on update/delete.
+# org-admins can create, update, or delete announcements of their own org
+# only: the orgs must be exactly their org, so they can neither reach users
+# of other organizations (an announcement for their org alongside others is
+# an admin's) nor write a global one (empty orgs). See the "orgs" contract
+# note: this is the requested scope on create, the current scope on
+# update/delete, and on an update that changes the orgs or roles also the
+# requested scope.
 allow if {
     input.action == "announcement:write"
     common.is_org_admin(input.subject)
-    input.subject.org in announcement_orgs(input.resource)
+    announcement_orgs(input.resource) == {input.subject.org}
 }
 
 # announcement_orgs parses the resource's comma-separated "orgs" attribute
