@@ -659,6 +659,28 @@ provisioner:
     ingress:
       enabled: true
       nodePort: 30080
+    # k8shell workspaces in users' clusters, injected into a workload or
+    # standalone (in the namespace k8shell-workspaces); off by default. Who may
+    # create them is decided by the policy (cluster:workspace).
+    workspaces:
+      enabled: false
+      # where k8shelld in a cluster reaches the API Server: the installation's
+      # address as the clusters' workers reach it, usually the Console's
+      # public HTTPS URL. Empty: workspaces in clusters work without it
+      # (no git credentials, profile or session sharing from the API Server)
+      apiServerURL: ""
+      # PEM CA bundle k8shelld in a cluster trusts for apiServerURL besides
+      # the system's, when the installation's certificate comes from a
+      # private CA
+      apiServerCA: ""
+      # IPv4 address of apiServerURL's host as the workers reach it, when the
+      # installation is at a private address: the workers' firewall lets them
+      # connect to it on the URL's port, and workspaces in clusters resolve
+      # the host to it. Empty: the host is public and resolves through DNS
+      apiServerAddress: ""
+      # service accounts in the release namespace that may get port-forward
+      # access to workspaces in clusters; empty for ssh-proxy and api-server
+      accessCallers: []
 
 
 

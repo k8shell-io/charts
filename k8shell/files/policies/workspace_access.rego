@@ -106,6 +106,7 @@ allow if {
 deny if {
     input.action == "workspace:provision"
     input.context.mode == "inject"
+    not input.context.cluster
     not common.inject_role in input.subject.roles
 }
 
@@ -118,8 +119,34 @@ deny if {
 deny if {
     input.action == "workspace:create"
     input.context.mode == "inject"
+    not input.context.cluster
     owner := enrich.user(input.resource.attributes.owner)
     not common.inject_role in owner.roles
+}
+
+# --- workspaces in users' clusters (k8shell#60) ---
+
+# a workspace in the owner's own cluster (context.cluster set), injected into
+# one of its workloads or standalone, needs the role that lets them use
+# clusters; an injected one needs it instead of the inject role: the inject
+# role guards the workloads of the k8shell cluster, while the owner already
+# administers their own cluster. Evaluated against the owner, like
+# the inject-mode checks above; a full admin owner is exempt, as for the
+# cluster's other actions. The API server also checks cluster:workspace on
+# the cluster itself, which is where org-admins create on the owner's behalf.
+deny if {
+    input.action == "workspace:provision"
+    input.context.cluster
+    not common.cluster_role in input.subject.roles
+    not common.is_admin(input.subject)
+}
+
+deny if {
+    input.action == "workspace:create"
+    input.context.cluster
+    owner := enrich.user(input.resource.attributes.owner)
+    not common.cluster_role in owner.roles
+    not common.protected_admin(owner)
 }
 
 # --- git-source provisioning/creation ---

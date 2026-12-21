@@ -825,7 +825,11 @@
                     "properties": {
                         "enforcement": {
                             "type": "string",
-                            "enum": ["enforce", "dry-run", "off"],
+                            "enum": [
+                                "enforce",
+                                "dry-run",
+                                "off"
+                            ],
                             "default": "enforce",
                             "description": "enforce: warn, stop and delete workspaces as their schedule says; dry-run: only log it; off: no background enforcement (a schedule still decides whether a workspace may start)."
                         },
@@ -1227,6 +1231,41 @@
                                             }
                                         }
                                     }
+                                }
+                            }
+                        },
+                        "workspaces": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "description": "k8shell workspaces in users' clusters, injected into a workload or standalone. Who may create them is decided by the policy (cluster:workspace).",
+                            "properties": {
+                                "enabled": {
+                                    "type": "boolean",
+                                    "default": false
+                                },
+                                "apiServerURL": {
+                                    "type": "string",
+                                    "pattern": "^(https?://[^/\\s]+.*)?$",
+                                    "default": "",
+                                    "description": "Where k8shelld in a cluster reaches the API Server, as the clusters' workers reach it; usually the Console's public HTTPS URL. Empty: without the API Server."
+                                },
+                                "apiServerCA": {
+                                    "type": "string",
+                                    "default": "",
+                                    "description": "PEM CA bundle trusted for apiServerURL besides the system's, for an installation whose certificate comes from a private CA."
+                                },
+                                "apiServerAddress": {
+                                    "type": "string",
+                                    "default": "",
+                                    "description": "IPv4 address of apiServerURL's host as the workers reach it, for an installation at a private address. Needs apiServerURL."
+                                },
+                                "accessCallers": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    },
+                                    "default": [],
+                                    "description": "Service accounts in the release namespace that may get port-forward access to workspaces in clusters. Empty: ssh-proxy and api-server."
                                 }
                             }
                         }

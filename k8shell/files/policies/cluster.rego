@@ -62,6 +62,18 @@ allow if {
     common.cluster_role in input.subject.roles
 }
 
+# a workspace in the cluster (k8shell#60), and listing the cluster's
+# namespaces and workloads open to one: using the cluster, like the
+# kubeconfig, so the owner needs the role. Org-admins create them on the
+# owner's behalf (org_admin_actions below), admins too (the first rule).
+# The workspace always belongs to the cluster's owner: the provisioner
+# refuses anyone else.
+allow if {
+    input.action == "cluster:workspace"
+    input.resource.attributes.owner == input.subject.username
+    common.cluster_role in input.subject.roles
+}
+
 # the cluster's ingress through the API server (browser route) is the
 # owner's only: neither org-admins nor admins browse other users' clusters.
 # The owner needs the role, like for the kubeconfig (an admin owner doesn't).
@@ -78,9 +90,9 @@ allow if {
 }
 
 # an org-admin creates (whether or not the user holds the role), reads,
-# deletes and gets the kubeconfig of clusters of users in their own
-# organization; a full site admin's clusters stay off limits
-org_admin_actions := {"cluster:create", "cluster:read", "cluster:kubeconfig", "cluster:delete"}
+# deletes, gets the kubeconfig of and creates workspaces in clusters of users
+# in their own organization; a full site admin's clusters stay off limits
+org_admin_actions := {"cluster:create", "cluster:read", "cluster:kubeconfig", "cluster:delete", "cluster:workspace"}
 
 allow if {
     input.action in org_admin_actions
