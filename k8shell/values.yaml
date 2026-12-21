@@ -393,8 +393,8 @@ provisioner:
     image:
       repository: registry.k8shell.io/k8shell-base/k8shelld
       # multi-arch (linux/amd64, linux/arm64) from v0.17.7; devrun (hot reload in
-      # injected workspaces) from v0.17.8; kbox cluster from v0.17.9
-      tag: v0.17.9
+      # injected workspaces) from v0.17.8; kbox cluster from v0.17.9; API server CA for workspaces in users' clusters from v0.17.10
+      tag: v0.17.10
 
   # blueprintsConfigMap is the name of an existing ConfigMap with blueprint
   # files that replaces the chart's defaults (the ConfigMap blueprint-base-files
