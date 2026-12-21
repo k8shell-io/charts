@@ -165,3 +165,24 @@ test_org_admin_lists_own_organizations_plans if {
 }
 
 test_users_do_not_list_plans if not allowed(plans_list_input("alice"))
+
+# --- cluster:workspace (k8shell#60) ---
+
+test_workspace_owner_with_role if allowed(tc_input("cluster:workspace", "alice", "alice"))
+
+test_workspace_owner_without_role if not allowed(tc_input("cluster:workspace", "dave", "dave"))
+
+test_workspace_not_in_others_clusters if {
+    not allowed(tc_input("cluster:workspace", "alice", "dave"))
+    not allowed(tc_input("cluster:workspace", "devadm", "alice"))
+    not allowed(tc_input("cluster:workspace", "carol", "alice"))
+}
+
+test_workspace_org_admin_for_org_users if {
+    allowed(tc_input("cluster:workspace", "orga", "alice"))
+    allowed(tc_input("cluster:workspace", "orga", "dave"))
+    not allowed(tc_input("cluster:workspace", "orga", "carol"))
+    not allowed(tc_input("cluster:workspace", "orga", "root"))
+}
+
+test_workspace_admin if allowed(tc_input("cluster:workspace", "root", "alice"))
