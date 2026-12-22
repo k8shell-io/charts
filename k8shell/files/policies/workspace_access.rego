@@ -100,53 +100,41 @@ allow if {
     count(common.group_admin_roles(input.subject.roles)) > 0
 }
 
-# inject-mode provisioning is restricted to users holding common.inject_role
-# — attaching a workspace to an existing workload requires it regardless of
-# ownership or admin status
-deny if {
-    input.action == "workspace:provision"
-    input.context.mode == "inject"
-    not input.context.cluster
-    not common.inject_role in input.subject.roles
-}
+# --- the roles for creating workspaces (k8shell#73) ---
 
-# inject-mode workspace:create is evaluated against the target owner's
-# roles, not the acting subject's — this lets a <group>-admin create an
-# inject-mode workspace on behalf of a managed user based on that user's own
-# standing, rather than the admin's; standalone workspace:create is
-# unaffected and continues to be governed solely by the owner-scoped rules
-# above
+# a workspace needs the role for its mode and location
+# (common.workspace_role): local-standalone or local-inject in k8shell's own
+# cluster, cluster-standalone or cluster-inject in the owner's own cluster
+# (context.cluster set). It is the owner's role that counts, whoever creates
+# the workspace: an admin, org-admin or <group>-admin creating it for a user
+# goes by that user's roles. Admin owners need none. For a workspace in a
+# cluster, the API server also checks cluster:workspace on the cluster
+# (cluster.rego), and the cluster must be the owner's.
+
+# workspace:create names the owner; the acting subject may be someone else.
+# Written as "not owner_may_have(...)" so that it fails closed: when the
+# owner can't be looked up (enrich.user undefined, e.g. identity not
+# answering), the request is refused rather than let through.
 deny if {
     input.action == "workspace:create"
-    input.context.mode == "inject"
-    not input.context.cluster
-    owner := enrich.user(input.resource.attributes.owner)
-    not common.inject_role in owner.roles
+    not owner_may_have(input.context, input.resource.attributes.owner)
 }
 
-# --- workspaces in users' clusters (k8shell#60) ---
+owner_may_have(context, username) if {
+    owner := enrich.user(username)
+    common.holds_workspace_role(context, owner.roles)
+}
 
-# a workspace in the owner's own cluster (context.cluster set), injected into
-# one of its workloads or standalone, needs the role that lets them use
-# clusters; an injected one needs it instead of the inject role: the inject
-# role guards the workloads of the k8shell cluster, while the owner already
-# administers their own cluster. Evaluated against the owner, like
-# the inject-mode checks above; a full admin owner is exempt, as for the
-# cluster's other actions. The API server also checks cluster:workspace on
-# the cluster itself, which is where org-admins create on the owner's behalf.
+owner_may_have(_, username) if {
+    common.protected_admin(enrich.user(username))
+}
+
+# the provisioner evaluates workspace:provision with a token of the owner,
+# so the subject is the owner
 deny if {
     input.action == "workspace:provision"
-    input.context.cluster
-    not common.cluster_role in input.subject.roles
+    not common.holds_workspace_role(input.context, input.subject.roles)
     not common.is_admin(input.subject)
-}
-
-deny if {
-    input.action == "workspace:create"
-    input.context.cluster
-    owner := enrich.user(input.resource.attributes.owner)
-    not common.cluster_role in owner.roles
-    not common.protected_admin(owner)
 }
 
 # --- git-source provisioning/creation ---
@@ -155,7 +143,8 @@ deny if {
 # role — same role common.onboarded_via_git_idp gates repo-catalog access
 # behind, since a context.source == "git" request supplies an ad hoc
 # blueprint from that same repo catalog. Applies regardless of ownership or
-# admin status, same as the inject-mode checks above.
+# admin status: unlike the roles for creating workspaces above, admins
+# need it too.
 deny if {
     input.action == "workspace:provision"
     input.context.source == "git"
@@ -163,8 +152,8 @@ deny if {
 }
 
 # workspace:create's source check is evaluated against the target owner, not
-# the acting subject — same as the inject-mode workspace:create checks
-# above, since the resulting workspace (and its git access) belongs to that
+# the acting subject — same as the workspace:create role check above,
+# since the resulting workspace (and its git access) belongs to that
 # owner, not necessarily to a <group>-admin creating on their behalf
 deny if {
     input.action == "workspace:create"

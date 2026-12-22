@@ -9,6 +9,9 @@ tc_users := {
     "devadm": {"username": "devadm", "organization": "acme", "roles": ["developer-admin"]},
     "root": {"username": "root", "organization": "acme", "roles": ["admin"]},
     "carol": {"username": "carol", "organization": "globex", "roles": ["clusters"]},
+    "ivan": {"username": "ivan", "organization": "acme", "roles": ["cluster-inject"]},
+    "sara": {"username": "sara", "organization": "acme", "roles": ["cluster-standalone"]},
+    "lena": {"username": "lena", "organization": "acme", "roles": ["local-standalone", "local-inject"]},
 }
 
 tc_enrich(name) := tc_users[name]
@@ -166,14 +169,24 @@ test_org_admin_lists_own_organizations_plans if {
 
 test_users_do_not_list_plans if not allowed(plans_list_input("alice"))
 
-# --- cluster:workspace (k8shell#60) ---
+# --- cluster:workspace (k8shell#60, roles k8shell#73) ---
 
-test_workspace_owner_with_role if allowed(tc_input("cluster:workspace", "alice", "alice"))
+# either role for workspaces in the owner's clusters, without the cluster role
+test_workspace_owner_with_a_cluster_workspace_role if {
+    allowed(tc_input("cluster:workspace", "ivan", "ivan"))
+    allowed(tc_input("cluster:workspace", "sara", "sara"))
+}
 
-test_workspace_owner_without_role if not allowed(tc_input("cluster:workspace", "dave", "dave"))
+# the cluster role alone, the local roles or none are not enough
+test_workspace_owner_without_a_cluster_workspace_role if {
+    not allowed(tc_input("cluster:workspace", "alice", "alice"))
+    not allowed(tc_input("cluster:workspace", "lena", "lena"))
+    not allowed(tc_input("cluster:workspace", "dave", "dave"))
+}
 
 test_workspace_not_in_others_clusters if {
     not allowed(tc_input("cluster:workspace", "alice", "dave"))
+    not allowed(tc_input("cluster:workspace", "ivan", "sara"))
     not allowed(tc_input("cluster:workspace", "devadm", "alice"))
     not allowed(tc_input("cluster:workspace", "carol", "alice"))
 }
@@ -181,6 +194,7 @@ test_workspace_not_in_others_clusters if {
 test_workspace_org_admin_for_org_users if {
     allowed(tc_input("cluster:workspace", "orga", "alice"))
     allowed(tc_input("cluster:workspace", "orga", "dave"))
+    allowed(tc_input("cluster:workspace", "orga", "ivan"))
     not allowed(tc_input("cluster:workspace", "orga", "carol"))
     not allowed(tc_input("cluster:workspace", "orga", "root"))
 }

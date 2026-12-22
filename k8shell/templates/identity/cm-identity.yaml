@@ -108,11 +108,22 @@ data:
 
     {{- /* created at startup if missing, before the onboarding rules */}}
     {{- $roles := .Values.identity.roles | default list }}
+    {{- if (.Values.provisioner.clusters | default dict).enabled }}
+    {{- /* the roles the default policies give clusters (cluster.rego) and
+         workspaces in them (workspace_access.rego, k8shell#73) to; one
+         declared in identity.roles is kept as declared */}}
+    {{- $clusterRoles := list
+          (dict "name" "clusters" "description" "Create and use own clusters")
+          (dict "name" "cluster-standalone" "description" "Standalone workspaces in own clusters")
+          (dict "name" "cluster-inject" "description" "Inject workspaces into the workloads of own clusters") }}
+    {{- range $clusterRoles }}
+    {{- $name := .name }}
     {{- $declared := false }}
-    {{- range $roles }}{{ if eq .name "clusters" }}{{ $declared = true }}{{ end }}{{ end }}
-    {{- if and (.Values.provisioner.clusters | default dict).enabled (not $declared) }}
-    {{- /* clusters: the role the default policies give clusters to (cluster.rego) */}}
-    {{- $roles = append $roles (dict "name" "clusters" "description" "Create and use own clusters") }}
+    {{- range $roles }}{{ if eq .name $name }}{{ $declared = true }}{{ end }}{{ end }}
+    {{- if not $declared }}
+    {{- $roles = append $roles . }}
+    {{- end }}
+    {{- end }}
     {{- end }}
     {{- with $roles }}
     roles:

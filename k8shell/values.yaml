@@ -208,12 +208,20 @@ identity:
     dailyRecipientCap: 0
 
   # roles are global roles created at startup if missing, besides the built-in
-  # admin and org-admin. The default policies give developer inject mode and
-  # git-workspace the repositories and git workspaces of external identity
-  # providers. Existing roles are left untouched.
+  # admin and org-admin. In the default policies, local-standalone and
+  # local-inject let their holders create workspaces in k8shell's cluster,
+  # standalone or injected into existing workloads, and git-workspace gives
+  # the repositories and git workspaces of external identity providers. With
+  # provisioner.clusters enabled, the chart adds clusters (create and use own
+  # clusters), cluster-standalone and cluster-inject (workspaces in own
+  # clusters). Admins need none of the workspace roles. Users get roles from
+  # onboarding rules (onboardRules, users below, the identity providers').
+  # Existing roles are left untouched.
   roles:
-    - name: developer
-      description: Inject workspaces into existing workloads
+    - name: local-standalone
+      description: Standalone workspaces in the k8shell cluster
+    - name: local-inject
+      description: Inject workspaces into the workloads of the k8shell cluster
     - name: git-workspace
       description: Repository catalog and git-sourced workspaces of the identity provider
 
@@ -248,8 +256,8 @@ identity:
       blueprints: ["*"]
       sudo: true
       shell: /bin/bash
-      # developer: may also inject workspaces into existing workloads
-      roles: [admin, developer]
+      # admin: every workspace, no workspace role needed
+      roles: [admin]
       organization: "default"
       password: ""  
       publicKey: ""
@@ -263,7 +271,7 @@ identity:
     #   blueprints: ["*"]
     #   sudo: false
     #   shell: /bin/bash
-    #   roles: [developer]
+    #   roles: [local-standalone, local-inject]
     #   organization: "default"
     #   password: ""
     #   publicKey: ""
@@ -301,8 +309,9 @@ authz:
   # default policies. Empty: the chart creates the ConfigMap
   # authz-policies-default from files/policies/. The default policies hold no
   # site-specific settings: what users may do follows from their roles
-  # (admin, org-admin, <group>-admin, developer for inject mode,
-  # git-workspace for repositories). A replacement must hold the complete
+  # (admin, org-admin, <group>-admin, local-standalone, local-inject,
+  # cluster-standalone and cluster-inject for workspaces, git-workspace for
+  # repositories, clusters). A replacement must hold the complete
   # policy set (copy the chart's files/policies/ as a starting point).
   policiesConfigMap: ""
 

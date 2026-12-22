@@ -4,7 +4,9 @@ import rego.v1
 import data.common
 
 # Clusters (cluster:* actions, see common's pkg/authz/cluster.go):
-# users holding common.cluster_role create clusters for themselves;
+# users holding common.cluster_role create clusters for themselves and use
+# them, users holding one of common.cluster_workspace_roles create workspaces
+# in their clusters;
 # org-admins create and manage them for the users of their organization;
 # admins everything. The per-user limit is the provisioner's, not a policy.
 
@@ -63,15 +65,19 @@ allow if {
 }
 
 # a workspace in the cluster (k8shell#60), and listing the cluster's
-# namespaces and workloads open to one: using the cluster, like the
-# kubeconfig, so the owner needs the role. Org-admins create them on the
-# owner's behalf (org_admin_actions below), admins too (the first rule).
-# The workspace always belongs to the cluster's owner: the provisioner
-# refuses anyone else.
+# namespaces and workloads open to one: the owner needs one of the roles for
+# workspaces in their clusters (k8shell#73), cluster-standalone or
+# cluster-inject, but not the cluster role, so a user an org-admin created a
+# cluster for can work in it through workspaces without its kubeconfig. Which
+# mode the workspace may have is workspace:create's (workspace_access.rego).
+# Org-admins create them on the owner's behalf (org_admin_actions below),
+# admins too (the first rule). The workspace always belongs to the cluster's
+# owner: the provisioner refuses anyone else.
 allow if {
     input.action == "cluster:workspace"
     input.resource.attributes.owner == input.subject.username
-    common.cluster_role in input.subject.roles
+    some role in common.cluster_workspace_roles
+    role in input.subject.roles
 }
 
 # the cluster's ingress through the API server (browser route) is the
