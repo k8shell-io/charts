@@ -7,7 +7,7 @@ import rego.v1
 # location, local (k8shell's cluster) or cluster (a user's cluster,
 # context.cluster set, k8shell#60). Admin owners need none.
 
-wr_user(name, roles) := {"username": name, "organization": "acme", "roles": roles, "blueprints": ["ubuntu"]}
+wr_user(name, roles) := {"username": name, "organization": "acme", "roles": roles}
 
 wr_users := {
     "none": wr_user("none", []),
@@ -22,6 +22,7 @@ wr_users := {
     "root": wr_user("root", ["admin"]),
     "rootgit": wr_user("rootgit", ["admin", "git-workspace"]),
     "orga": wr_user("orga", ["org-admin"]),
+    "orgals": wr_user("orgals", ["org-admin", "local-standalone"]),
     "arcadm": wr_user("arcadm", ["arc-admin"]),
     "arcli": wr_user("arcli", ["arc-user", "local-inject"]),
     "arcnone": wr_user("arcnone", ["arc-user"]),
@@ -53,14 +54,19 @@ create_input(who, owner, context) := {
 }
 
 # the provisioner evaluates workspace:provision with the owner's token
-provision_input(owner, context) := provision_input_bp(owner, context, "metadata: {name: ubuntu}")
+# with a blueprint every user may use
+provision_input(owner, context) := provision_input_roles(owner, context, `["*"]`)
 
-provision_input_bp(owner, context, blueprint) := {
+# with a blueprint naming roles (a JSON array, as the provisioner sends them)
+provision_input_roles(owner, context, roles) := {
     "action": "workspace:provision",
     "subject": wr_subject(owner),
     "resource": {"type": "workspace", "id": "w", "attributes": {"owner": owner}},
     "context": object.union(
-        {"blueprint": blueprint, "workload_name": "web", "workload_namespace": "shop", "workload_kind": "deployment"},
+        {
+            "blueprint": "metadata: {name: ubuntu}", "blueprint_roles": roles,
+            "workload_name": "web", "workload_namespace": "shop", "workload_kind": "deployment",
+        },
         context,
     ),
 }
@@ -158,11 +164,30 @@ test_group_admin_creates_by_the_owners_roles if {
 # the policy sees it)
 test_unknown_mode_refused if neither_allowed("all", {"mode": "other", "source": "catalog"})
 
-# the blueprints assigned to the owner still limit standalone catalog
-# workspaces
-test_blueprint_assignment_still_applies if {
-    not allowed(provision_input_bp("ls", ctx("standalone", "local", "catalog"), "metadata: {name: other}"))
-    allowed(provision_input_bp("li", ctx("inject", "local", "catalog"), "metadata: {name: other}"))
+# the roles a blueprint names limit standalone catalog workspaces
+# (k8shell#74); inject mode doesn't pick a blueprint from the catalog
+test_blueprint_roles_apply if {
+    standalone := ctx("standalone", "local", "catalog")
+    not allowed(provision_input_roles("ls", standalone, `[]`))
+    not allowed(provision_input_roles("ls", standalone, `["qa"]`))
+    allowed(provision_input_roles("ls", standalone, `["qa", "local-standalone"]`))
+    allowed(provision_input_roles("ls", standalone, `["*"]`))
+    allowed(provision_input_roles("li", ctx("inject", "local", "catalog"), `[]`))
+}
+
+# admins and org-admins may use every blueprint they can see (an org-admin
+# still needs the role for the workspace's mode, k8shell#73)
+test_blueprint_roles_admins_exempt if {
+    standalone := ctx("standalone", "local", "catalog")
+    allowed(provision_input_roles("root", standalone, `[]`))
+    allowed(provision_input_roles("orgals", standalone, `[]`))
+}
+
+# without the blueprint's roles a standalone catalog workspace is refused
+test_blueprint_roles_missing_refused if {
+    inp := json.remove(provision_input("ls", ctx("standalone", "local", "catalog")), ["context/blueprint_roles"])
+    denied(inp)
+    not denied(json.remove(provision_input("root", ctx("standalone", "local", "catalog")), ["context/blueprint_roles"]))
 }
 
 # an owner who can't be looked up (enrich.user undefined, e.g. identity not

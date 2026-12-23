@@ -76,7 +76,6 @@ gitlabUserTemplate: |
     email: !cel "user.email"
 
     auths: [publickey]
-    blueprints: ["*"]
     roles: ["workspace-user"]
     isValid: true
     shell: "/bin/bash"

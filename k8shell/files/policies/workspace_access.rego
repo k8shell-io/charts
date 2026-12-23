@@ -165,19 +165,29 @@ deny if {
 # --- catalog-source provisioning ---
 
 # standalone catalog-source provisioning is restricted to blueprints the
-# owner is actually assigned (enrich.user(...).blueprints) — inject mode is
-# exempt because there the blueprint name is derived from the target repo,
-# not picked from the catalog, and can never appear in a user's assigned
-# blueprint list. A "*" entry (assigned to e.g. admins, see
-# usermap-template.yaml) means the owner is assigned every blueprint.
+# owner may use (k8shell#74): a blueprint names the roles whose users may use
+# it, and the provisioner sends them, as the owner's organization sees them,
+# in context.blueprint_roles (a JSON array; "*" is every user). Admins and
+# org-admins may use every blueprint they can see. Inject mode is exempt
+# because there the blueprint is derived from the target workload, not picked
+# from the catalog. Without blueprint_roles the request is refused.
 deny if {
     input.action == "workspace:provision"
     input.context.mode == "standalone"
     input.context.source == "catalog"
-    parsed_blueprint := yaml.unmarshal(input.context.blueprint)
     owner := enrich.user(input.resource.attributes.owner)
-    not parsed_blueprint.metadata.name in owner.blueprints
-    not "*" in owner.blueprints
+    not blueprint_usable(owner)
+}
+
+blueprint_usable(owner) if common.is_admin(owner)
+
+blueprint_usable(owner) if common.is_org_admin(owner)
+
+blueprint_usable(_) if "*" in json.unmarshal(input.context.blueprint_roles)
+
+blueprint_usable(owner) if {
+    some role in json.unmarshal(input.context.blueprint_roles)
+    role in owner.roles
 }
 
 # --- workspace:provision obligations ---

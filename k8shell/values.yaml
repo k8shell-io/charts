@@ -253,7 +253,6 @@ identity:
       gid: 1001
       fullname: "Administrator"
       email: "admin@k8shell"
-      blueprints: ["*"]
       sudo: true
       shell: /bin/bash
       # admin: every workspace, no workspace role needed
@@ -268,7 +267,6 @@ identity:
     #   gid: 1002
     #   fullname: "Alice"
     #   email: "alice@k8shell"
-    #   blueprints: ["*"]
     #   sudo: false
     #   shell: /bin/bash
     #   roles: [local-standalone, local-inject]
@@ -1005,7 +1003,6 @@ idpGithub:
           ? emails.filter(e, e.primary == true)[0].email
           : "unknown@nowhere.com"
       auths: [publickey]
-      blueprints: ["*"]
       roles: ["workspace-user"]
       isValid: true
       shell: "/bin/bash"
