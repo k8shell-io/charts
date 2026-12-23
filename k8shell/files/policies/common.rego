@@ -55,17 +55,57 @@ managed_by_group_admin(subject, target_user) if {
     not protected_admin(target_user)
 }
 
-# inject_role is the role that allows inject mode (workspace:create and
-# workspace:provision with context.mode == "inject"): attaching a workspace
-# to an existing workload is a higher-trust operation than a standalone
-# workspace, so it is gated to a role rather than open to everyone
-inject_role := "developer"
+# workspace_roles are the roles that allow creating a workspace (k8shell#73),
+# one per mode and location: "local" is k8shell's own cluster (no
+# context.cluster), "cluster" a user's own cluster (context.cluster set).
+# workspace_access.rego requires the one for the request's mode and location,
+# held by the workspace's owner; admins need none. The chart creates them in
+# identity (the cluster ones only when provisioner.clusters is on); users get
+# them through onboarding rules.
+workspace_roles := {
+    "local": {
+        "standalone": "local-standalone",
+        "inject": "local-inject",
+    },
+    "cluster": {
+        "standalone": "cluster-standalone",
+        "inject": "cluster-inject",
+    },
+}
+
+# cluster_workspace_roles are the roles that allow a workspace of either mode
+# in the owner's own clusters: holding one lets the owner use the cluster for
+# workspaces (cluster:workspace in cluster.rego)
+cluster_workspace_roles := {role | some role in workspace_roles.cluster}
+
+# the location of a workspace:create/workspace:provision request: "cluster"
+# when it names a user's cluster, "local" otherwise
+workspace_location(context) := "cluster" if {
+    context.cluster
+} else := "local"
+
+# the role a workspace of this mode and location needs (undefined for an
+# unknown mode, which the contract rejects before evaluation)
+workspace_role(context) := workspace_roles[workspace_location(context)][context.mode]
+
+# true if roles hold the role a workspace of context's mode and location
+# needs. Deny rules use "not holds_workspace_role(...)" rather than "not
+# workspace_role(...) in roles": OPA evaluates a function call outside the
+# negation, so an undefined role (unknown mode) would make the whole deny
+# rule fail, letting the request through instead of refusing it.
+holds_workspace_role(context, roles) if workspace_role(context) in roles
 
 # git_workspace_role is the role that gives a user of an external identity
 # provider access to its repository catalog (user:read data_type=repos) and
 # git-sourced workspaces; which users get it is decided by the onboarding
 # rules of the identity providers, not by the policies
 git_workspace_role := "git-workspace"
+
+# cluster_role is the role that lets a user create clusters for themselves
+# and use them (kubeconfig, ingress; cluster.rego); workspaces in them need
+# cluster_workspace_roles instead. The chart creates it in identity when
+# provisioner.clusters is on
+cluster_role := "clusters"
 
 # true if user was onboarded through an external identity provider
 # ("idp.k8shell.io/<provider>", not identity's own user file) and holds the

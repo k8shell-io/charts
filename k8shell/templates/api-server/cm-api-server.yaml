@@ -17,7 +17,7 @@ data:
       port: 9101
 
       cookie:
-        name: k8shell-session
+        name: {{ .Values.frontend.sessionCookie.name | default "k8shell-session" | quote }}
         secure: {{ .Values.frontend.sessionCookie.secure }}
         httpOnly: {{ .Values.frontend.sessionCookie.httpOnly }}
         sameSite: {{ .Values.frontend.sessionCookie.sameSite }}

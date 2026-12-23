@@ -100,26 +100,41 @@ allow if {
     count(common.group_admin_roles(input.subject.roles)) > 0
 }
 
-# inject-mode provisioning is restricted to users holding common.inject_role
-# — attaching a workspace to an existing workload requires it regardless of
-# ownership or admin status
-deny if {
-    input.action == "workspace:provision"
-    input.context.mode == "inject"
-    not common.inject_role in input.subject.roles
-}
+# --- the roles for creating workspaces (k8shell#73) ---
 
-# inject-mode workspace:create is evaluated against the target owner's
-# roles, not the acting subject's — this lets a <group>-admin create an
-# inject-mode workspace on behalf of a managed user based on that user's own
-# standing, rather than the admin's; standalone workspace:create is
-# unaffected and continues to be governed solely by the owner-scoped rules
-# above
+# a workspace needs the role for its mode and location
+# (common.workspace_role): local-standalone or local-inject in k8shell's own
+# cluster, cluster-standalone or cluster-inject in the owner's own cluster
+# (context.cluster set). It is the owner's role that counts, whoever creates
+# the workspace: an admin, org-admin or <group>-admin creating it for a user
+# goes by that user's roles. Admin owners need none. For a workspace in a
+# cluster, the API server also checks cluster:workspace on the cluster
+# (cluster.rego), and the cluster must be the owner's.
+
+# workspace:create names the owner; the acting subject may be someone else.
+# Written as "not owner_may_have(...)" so that it fails closed: when the
+# owner can't be looked up (enrich.user undefined, e.g. identity not
+# answering), the request is refused rather than let through.
 deny if {
     input.action == "workspace:create"
-    input.context.mode == "inject"
-    owner := enrich.user(input.resource.attributes.owner)
-    not common.inject_role in owner.roles
+    not owner_may_have(input.context, input.resource.attributes.owner)
+}
+
+owner_may_have(context, username) if {
+    owner := enrich.user(username)
+    common.holds_workspace_role(context, owner.roles)
+}
+
+owner_may_have(_, username) if {
+    common.protected_admin(enrich.user(username))
+}
+
+# the provisioner evaluates workspace:provision with a token of the owner,
+# so the subject is the owner
+deny if {
+    input.action == "workspace:provision"
+    not common.holds_workspace_role(input.context, input.subject.roles)
+    not common.is_admin(input.subject)
 }
 
 # --- git-source provisioning/creation ---
@@ -128,7 +143,8 @@ deny if {
 # role — same role common.onboarded_via_git_idp gates repo-catalog access
 # behind, since a context.source == "git" request supplies an ad hoc
 # blueprint from that same repo catalog. Applies regardless of ownership or
-# admin status, same as the inject-mode checks above.
+# admin status: unlike the roles for creating workspaces above, admins
+# need it too.
 deny if {
     input.action == "workspace:provision"
     input.context.source == "git"
@@ -136,8 +152,8 @@ deny if {
 }
 
 # workspace:create's source check is evaluated against the target owner, not
-# the acting subject — same as the inject-mode workspace:create checks
-# above, since the resulting workspace (and its git access) belongs to that
+# the acting subject — same as the workspace:create role check above,
+# since the resulting workspace (and its git access) belongs to that
 # owner, not necessarily to a <group>-admin creating on their behalf
 deny if {
     input.action == "workspace:create"
@@ -149,19 +165,29 @@ deny if {
 # --- catalog-source provisioning ---
 
 # standalone catalog-source provisioning is restricted to blueprints the
-# owner is actually assigned (enrich.user(...).blueprints) — inject mode is
-# exempt because there the blueprint name is derived from the target repo,
-# not picked from the catalog, and can never appear in a user's assigned
-# blueprint list. A "*" entry (assigned to e.g. admins, see
-# usermap-template.yaml) means the owner is assigned every blueprint.
+# owner may use (k8shell#74): a blueprint names the roles whose users may use
+# it, and the provisioner sends them, as the owner's organization sees them,
+# in context.blueprint_roles (a JSON array; "*" is every user). Admins and
+# org-admins may use every blueprint they can see. Inject mode is exempt
+# because there the blueprint is derived from the target workload, not picked
+# from the catalog. Without blueprint_roles the request is refused.
 deny if {
     input.action == "workspace:provision"
     input.context.mode == "standalone"
     input.context.source == "catalog"
-    parsed_blueprint := yaml.unmarshal(input.context.blueprint)
     owner := enrich.user(input.resource.attributes.owner)
-    not parsed_blueprint.metadata.name in owner.blueprints
-    not "*" in owner.blueprints
+    not blueprint_usable(owner)
+}
+
+blueprint_usable(owner) if common.is_admin(owner)
+
+blueprint_usable(owner) if common.is_org_admin(owner)
+
+blueprint_usable(_) if "*" in json.unmarshal(input.context.blueprint_roles)
+
+blueprint_usable(owner) if {
+    some role in json.unmarshal(input.context.blueprint_roles)
+    role in owner.roles
 }
 
 # --- workspace:provision obligations ---

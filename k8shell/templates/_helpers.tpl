@@ -255,6 +255,30 @@ clusters where Cilium doesn't aggregate them into "admin".
       - certificates
     verbs: ["create","get","list","watch","update","patch","delete","deletecollection"]
 {{- end }}
+{{- if (.Values.provisioner.clusters | default dict).enabled }}
+  # clusters: their Kamaji control planes (the admin kubeconfig is a
+  # secret, covered above)
+  - apiGroups: ["kamaji.clastix.io"]
+    resources: ["tenantcontrolplanes"]
+    verbs: ["create", "delete", "get", "list", "watch", "patch"]
+  # the ingress Service's endpoints (the workers at the ingress NodePort)
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["create", "delete", "get", "list", "update"]
+{{- $addons := false }}
+{{- range .Values.provisioner.clusters.plans }}
+{{- if .addons }}{{ $addons = true }}{{ end }}
+{{- end }}
+{{- if $addons }}
+  # add-on sets: the clusters' registrations with Sveltos, and its status
+  - apiGroups: ["lib.projectsveltos.io"]
+    resources: ["sveltosclusters"]
+    verbs: ["create", "delete", "get"]
+  - apiGroups: ["config.projectsveltos.io"]
+    resources: ["clustersummaries"]
+    verbs: ["get", "list"]
+{{- end }}
+{{- end }}
 {{- end }}
 
 {{/*
