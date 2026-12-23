@@ -89,7 +89,6 @@ githubUserTemplate: |
         ? emails.filter(e, e.primary == true)[0].email
         : "unknown@nowhere.com"
     auths: [publickey]
-    blueprints: ["*"]
     roles: ["workspace-user"]
     isValid: true
     shell: "/bin/bash"
