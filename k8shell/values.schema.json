@@ -700,6 +700,13 @@
                 "targetNamespace"
             ],
             "properties": {
+                "credentials": {
+                    "type": "string",
+                    "enum": [
+                        "helpers",
+                        "proxy"
+                    ]
+                },
                 "replicas": {
                     "$ref": "#/definitions/replicas"
                 },
@@ -1403,6 +1410,30 @@
                     "properties": {
                         "enabled": {
                             "type": "boolean"
+                        }
+                    }
+                },
+                "gitProxy": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "allowedCIDRs": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "registryProxy": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "allowedCIDRs": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
                         }
                     }
                 },

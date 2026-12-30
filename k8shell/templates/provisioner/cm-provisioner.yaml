@@ -70,6 +70,10 @@ data:
     {{- end }}
     {{- end }}
 
+    {{- with .Values.provisioner.credentials }}
+    credentials: {{ . }}
+
+    {{- end }}
     {{- /* Workspace run schedules: only the settings that are set, the provisioner
     defaults the rest (enforce, 30s, local zone, 1h). */}}
     {{- with .Values.provisioner.schedule }}
