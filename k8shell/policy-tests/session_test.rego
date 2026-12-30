@@ -163,6 +163,13 @@ test_group_admin_allowed_at_workspace_connect if {
     workspace_allowed(entry_input("workspace:connect", "bob", "alice"))
 }
 
+# running commands through the API is for the owner only (k8shell#76)
+test_exec_owner_only if {
+    workspace_allowed(entry_input("workspace:exec", "alice", "alice"))
+    not workspace_allowed(entry_input("workspace:exec", "bob", "alice"))
+    not workspace_allowed(entry_input("workspace:exec", "carol", "alice"))
+}
+
 # ssh:* admits only admins and owners — a <group>-admin can reach a managed
 # user's workspace via workspace:connect but not over ssh
 test_group_admin_denied_at_ssh_entry_rules if {
