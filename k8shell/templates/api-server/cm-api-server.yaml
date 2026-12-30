@@ -123,4 +123,10 @@ data:
     workspaces:
       sshDomain: {{ .Values.apiServer.workspaces.sshDomain }}
       frontendHost: {{ .Values.apiServer.workspaces.frontendHost }}
+
+    # internal networks the git and registry proxies may connect to
+    gitProxy:
+      allowedCIDRs: {{ .Values.apiServer.gitProxy.allowedCIDRs | toJson }}
+    registryProxy:
+      allowedCIDRs: {{ .Values.apiServer.registryProxy.allowedCIDRs | toJson }}
 {{- end }}

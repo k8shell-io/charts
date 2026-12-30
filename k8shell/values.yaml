@@ -459,6 +459,14 @@ provisioner:
   # injectNamespaces:
   #   - default
 
+  # credentials is how workspaces use their user's stored git, registry and
+  # Kubernetes credentials, unless their blueprint says:
+  # helpers: tools in the workspace get the credentials
+  # proxy: the credentials stay out of the workspace; its requests go through
+  #   api-server, which adds them
+  # A policy can enforce it with the obligation "patch:/credentials".
+  credentials: helpers
+
   # injectDevrun: hot reload in injected workspaces. When a workspace is
   # injected into a workload, its first container is wrapped in devrun (shipped
   # in the k8shelld image), so the workspace can run a new build of the service
@@ -729,6 +737,15 @@ apiServer:
     responseHeaders: false
   localProvider:
     enabled: false
+
+  # gitProxy and registryProxy forward git and image traffic of workspaces with
+  # the user's stored credentials. They connect to public addresses only;
+  # allowedCIDRs lists the internal networks of git servers and registries they
+  # may connect to as well, e.g. ["10.20.0.0/24"].
+  gitProxy:
+    allowedCIDRs: []
+  registryProxy:
+    allowedCIDRs: []
 
   # infraVersionsConfigMap is the name of an existing ConfigMap holding version
   # info for infra services (e.g. postgresql, nats), mounted into api-server at
