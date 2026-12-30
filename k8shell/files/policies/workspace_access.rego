@@ -14,6 +14,13 @@ owner_scoped_actions := {"workspace:provision", "workspace:create",
     "workspace:read", "workspace:delete", "workspace:connect",
     "workspace:files", "workspace:app"}
 
+# running a command through the API (k8shell#76): the owner only. The API
+# server refuses everybody else as well, admins included
+allow if {
+    input.action == "workspace:exec"
+    input.resource.attributes.owner == input.subject.username
+}
+
 # users may perform any owner-scoped workspace action on resources they own
 allow if {
     input.action in owner_scoped_actions
