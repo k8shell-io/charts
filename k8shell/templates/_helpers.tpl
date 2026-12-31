@@ -368,3 +368,18 @@ all of them.
 {{- toJson (list .Values.frontend.host) -}}
 {{- end -}}
 {{- end }}
+
+{{/* "true" when Cilium redirects workspaces to the gateway (gateway.redirect) */}}
+{{- define "k8shell.gatewayRedirect" -}}
+{{- if and .Values.gateway.enabled .Values.gateway.redirect.enabled -}}
+{{- if not (.Capabilities.APIVersions.Has "cilium.io/v2/CiliumClusterwideEnvoyConfig") -}}
+{{- fail "gateway.redirect needs Cilium with envoyConfig.enabled: true: the cluster has no CiliumClusterwideEnvoyConfig" -}}
+{{- end -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/* the name of the gateway's objects that belong to no namespace */}}
+{{- define "k8shell.gatewayEnvoyConfig" -}}
+{{- printf "k8shell-gateway-%s" .Release.Namespace | trunc 63 | trimSuffix "-" -}}
+{{- end -}}

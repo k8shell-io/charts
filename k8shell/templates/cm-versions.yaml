@@ -16,6 +16,7 @@ data:
           "k8shelld" .Values.provisioner.k8shelld.image.tag
           "frontend" .Values.frontend.image.tag
           "apiServer" .Values.apiServer.image.tag
+          "gateway" .Values.gateway.image.tag
           "session" .Values.session.image.tag
           "sshShield" .Values.sshShield.image.tag
         )

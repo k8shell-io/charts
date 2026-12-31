@@ -1,0 +1,71 @@
+{{- if .Values.gateway.enabled }}
+{{- if not .Values.apiServer.enabled -}}
+{{- fail "gateway requires api-server (set gateway.enabled: false without it)" -}}
+{{- end -}}
+{{- if not .Values.nats.enabled -}}
+{{- fail "gateway requires NATS (set gateway.enabled: false without it)" -}}
+{{- end -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-config
+  labels:
+    {{- include "k8shell.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gateway
+data:
+  config.yaml: |
+    http:
+      port: 9060
+
+    # locked accounts, written by api-server
+    nats:
+      enabled: {{ .Values.nats.enabled }}
+      url: nats://{{ .Values.nats.host }}:{{ .Values.nats.port }}
+      username: {{ .Values.nats.username }}
+      password: ${NATS_K8SHELL_PASSWORD}
+
+    # access tokens and stored credentials
+    identity:
+      address: {{ if and .Values.grpc .Values.grpc.roundRobin }}dns:///identity:9020{{ else }}identity:9020{{ end }}
+      tokenFilePath: /var/run/secrets/k8shell.io/identity
+      {{- if .Values.certManager.enabled }}
+      caCertPath: /etc/k8shell/ca/ca.crt
+      serverName: identity.{{ .Release.Namespace }}.svc
+      {{- end }}
+
+    # policy decisions
+    authz:
+      address: {{ if and .Values.grpc .Values.grpc.roundRobin }}dns:///authz:9011{{ else }}authz:9011{{ end }}
+      tokenFilePath: /var/run/secrets/k8shell.io/authz
+      {{- if .Values.certManager.enabled }}
+      caCertPath: /etc/k8shell/ca/ca.crt
+      serverName: authz.{{ .Release.Namespace }}.svc
+      {{- end }}
+
+    # workspaces and their pod addresses
+    provisioner:
+      address: {{ if and .Values.grpc .Values.grpc.roundRobin }}dns:///provisioner:9030{{ else }}provisioner:9030{{ end }}
+      tokenFilePath: /var/run/secrets/k8shell.io/provisioner
+      {{- if .Values.certManager.enabled }}
+      caCertPath: /etc/k8shell/ca/ca.crt
+      serverName: provisioner.{{ .Release.Namespace }}.svc
+      {{- end }}
+
+    # internal networks the proxies may connect to
+    git:
+      allowedCIDRs: {{ .Values.gateway.git.allowedCIDRs | toJson }}
+    registry:
+      allowedCIDRs: {{ .Values.gateway.registry.allowedCIDRs | toJson }}
+    httpProxy:
+      allowedCIDRs: {{ .Values.gateway.httpProxy.allowedCIDRs | toJson }}
+    {{- if include "k8shell.gatewayRedirect" . }}
+
+    # connections Cilium redirects from workspaces
+    redirect:
+      enabled: true
+      port: 9061
+      secret: ${GATEWAY_REDIRECT_SECRET}
+      caCertPath: /etc/k8shell/redirect-ca/tls.crt
+      caKeyPath: /etc/k8shell/redirect-ca/tls.key
+    {{- end }}
+{{- end }}

@@ -168,6 +168,14 @@ data:
 
     k8shellCapabilities:
       apiServerEnabled: {{ .Values.apiServer.enabled }}
+      gatewayEnabled: {{ .Values.gateway.enabled }}
+      {{- if include "k8shell.gatewayRedirect" . }}
+      gatewayRedirect:
+        enabled: true
+        envoyConfig: {{ include "k8shell.gatewayEnvoyConfig" . }}
+        caCertPath: /etc/k8shell/gateway/ca.crt
+        kubernetesPort: {{ .Values.gateway.redirect.kubernetesPort }}
+      {{- end }}
       saToken:
         enabled: {{ .Values.provisioner.saToken.enabled }}
         cacheTokens: {{ .Values.provisioner.saToken.cacheTokens }}
@@ -202,6 +210,7 @@ data:
       allowed:
         - serviceAccount: ssh-proxy
         - serviceAccount: api-server
+        - serviceAccount: gateway
         - serviceAccount: worktrace-controller
 
     db:

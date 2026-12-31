@@ -2,7 +2,7 @@ package credential_proxy_test
 
 import rego.v1
 
-# registry:pull, registry:push and kubernetes:proxy follow the same rule
+# registry:pull, registry:push, kubernetes:proxy and http:request follow the same rule
 
 repository := {"type": "image-repository", "id": "ghcr.io/acme/app", "attributes": {"host": "ghcr.io"}}
 
@@ -10,9 +10,14 @@ resources := {
     "registry:pull": repository,
     "registry:push": repository,
     "kubernetes:proxy": {"type": "namespace", "id": "team-a"},
+    "http:request": {
+        "type": "url",
+        "id": "api.example.com/v1/items",
+        "attributes": {"host": "api.example.com", "path": "/v1/items", "method": "GET"},
+    },
 }
 
-actions := {"registry:pull", "registry:push", "kubernetes:proxy"}
+actions := {"registry:pull", "registry:push", "kubernetes:proxy", "http:request"}
 
 req(action, username, roles, context) := {
     "action": action,
@@ -29,6 +34,11 @@ allowed(inp) if {
 allowed(inp) if {
     startswith(inp.action, "kubernetes:")
     data.kubernetes.allow with input as inp
+}
+
+allowed(inp) if {
+    startswith(inp.action, "http:")
+    data.http.allow with input as inp
 }
 
 own(username) := {"workspace": "ws", "workspace_owner": username}
@@ -69,4 +79,23 @@ test_wrong_resource_denied if {
 test_other_action_denied if {
     inp := req("registry:pull", "alice", [], own("alice"))
     not allowed(object.union(inp, {"action": "registry:delete"}))
+}
+
+# who may store which credentials
+
+mock_user(name) := {"username": name, "organization": "default", "roles": []}
+
+write_credential(username, target, credential_type) := {
+    "action": "user:write",
+    "subject": {"username": username, "roles": [], "org": "default"},
+    "resource": {"type": "user", "id": target},
+    "context": {"data_type": "credentials", "credential_type": credential_type},
+}
+
+test_own_credentials if {
+    every type in {"git", "registry", "http"} {
+        data.user.allow with input as write_credential("alice", "alice", type) with enrich.user as mock_user
+        not data.user.allow with input as write_credential("alice", "carol", type) with enrich.user as mock_user
+    }
+    not data.user.allow with input as write_credential("alice", "alice", "kubernetes") with enrich.user as mock_user
 }
