@@ -1,0 +1,24 @@
+{{- if .Values.gateway.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  labels:
+    {{- include "k8shell.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gateway
+spec:
+  type: ClusterIP
+  ports:
+    - port: 9060
+      targetPort: http
+      protocol: TCP
+      name: http
+    {{- if include "k8shell.gatewayRedirect" . }}
+    - port: 9061
+      targetPort: redirect
+      protocol: TCP
+      name: redirect
+    {{- end }}
+  selector:
+    k8shell.io/app: gateway
+{{- end }}

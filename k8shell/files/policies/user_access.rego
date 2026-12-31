@@ -38,7 +38,7 @@ allow if {
     input.context.data_type in self_editable_data_types
 }
 
-# a user may write their own git/registry credentials, but never their own
+# a user may write their own git/registry/http credentials, but never their own
 # kubernetes credentials — kubernetes credential writes are reserved for full
 # site admins only, even on the admin's own account (see the admin bypass in
 # user.rego); with no allow rule covering a self-write of kubernetes creds,
@@ -48,7 +48,7 @@ allow if {
     input.action == "user:write"
     input.subject.username == input.resource.id
     input.context.data_type == "credentials"
-    input.context.credential_type in {"git", "registry"}
+    input.context.credential_type in {"git", "registry", "http"}
 }
 
 # a <group>-admin manages other users' accounts, never their own — self-edits
@@ -95,14 +95,14 @@ allow if {
 
 # common.managed_by_group_admin covers both org-admins (any user in their
 # org) and <group>-admins (their managed <group>-user accounts) — either may
-# write git/registry credentials for a user they manage, but never that
+# write git/registry/http credentials for a user they manage, but never that
 # user's kubernetes credentials; kubernetes credential writes stay reserved
 # for full site admins only (user.rego's admin bypass)
 allow if {
     input.action == "user:write"
     input.subject.username != input.resource.id
     input.context.data_type == "credentials"
-    input.context.credential_type in {"git", "registry"}
+    input.context.credential_type in {"git", "registry", "http"}
     common.managed_by_group_admin(input.subject, enrich.user(input.resource.id))
 }
 
