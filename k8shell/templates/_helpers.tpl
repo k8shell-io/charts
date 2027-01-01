@@ -369,9 +369,17 @@ all of them.
 {{- end -}}
 {{- end }}
 
+{{/* "true" when workspaces in users' clusters use the gateway, at its public path */}}
+{{- define "k8shell.gatewayClusters" -}}
+{{- $clusters := .Values.provisioner.clusters -}}
+{{- if and .Values.apiServer.enabled $clusters.enabled $clusters.workspaces.enabled $clusters.workspaces.apiServerURL -}}
+true
+{{- end -}}
+{{- end -}}
+
 {{/* "true" when Cilium redirects workspaces to the gateway (gateway.redirect) */}}
 {{- define "k8shell.gatewayRedirect" -}}
-{{- if and .Values.gateway.enabled .Values.gateway.redirect.enabled -}}
+{{- if and .Values.apiServer.enabled .Values.gateway.redirect.enabled -}}
 {{- if not (.Capabilities.APIVersions.Has "cilium.io/v2/CiliumClusterwideEnvoyConfig") -}}
 {{- fail "gateway.redirect needs Cilium with envoyConfig.enabled: true: the cluster has no CiliumClusterwideEnvoyConfig" -}}
 {{- end -}}

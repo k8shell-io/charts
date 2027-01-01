@@ -700,14 +700,6 @@
                 "targetNamespace"
             ],
             "properties": {
-                "credentials": {
-                    "type": "string",
-                    "enum": [
-                        "",
-                        "helpers",
-                        "proxy"
-                    ]
-                },
                 "replicas": {
                     "$ref": "#/definitions/replicas"
                 },
@@ -1006,6 +998,7 @@
                             "type": "boolean"
                         },
                         "cacheTokens": {
+                            "description": "Not used any more.",
                             "type": "boolean"
                         }
                     }
@@ -1255,7 +1248,7 @@
                                     "type": "string",
                                     "pattern": "^(https?://[^/\\s]+.*)?$",
                                     "default": "",
-                                    "description": "Where k8shelld in a cluster reaches the API Server, as the clusters' workers reach it; usually the Console's public HTTPS URL. Empty: without the API Server."
+                                    "description": "Where k8shelld in a cluster reaches the API Server, as the clusters' workers reach it; usually the Console's public HTTPS URL. The credential gateway is at its path /credentials/. Empty: without the API Server and the gateway."
                                 },
                                 "apiServerCA": {
                                     "type": "string",
@@ -1414,18 +1407,6 @@
                         }
                     }
                 },
-                "gitProxy": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "properties": {
-                        "allowedCIDRs": {
-                            "type": "array",
-                            "items": {
-                                "type": "string"
-                            }
-                        }
-                    }
-                },
                 "infraVersionsConfigMap": {
                     "type": "string"
                 },
@@ -1447,9 +1428,6 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-                "enabled": {
-                    "type": "boolean"
-                },
                 "replicas": {
                     "$ref": "#/definitions/replicas"
                 },
@@ -1496,8 +1474,7 @@
                             }
                         }
                     }
-                }
-,
+                },
                 "httpProxy": {
                     "type": "object",
                     "additionalProperties": false,
