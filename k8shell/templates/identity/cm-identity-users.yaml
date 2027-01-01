@@ -27,7 +27,6 @@ data:
       fullname: {{ default .username .fullname | quote }}
       email: {{ default (printf "%s@k8shell" .username) .email | quote }}
       locked: false
-      blueprints: {{ default (list "*") .blueprints | toJson }}
       sudo: {{ default false .sudo }}
       shell: {{ default "/bin/bash" .shell }}
       auths: [{{ $auths | join ", " }}]

@@ -44,7 +44,7 @@ The k8shell chart deploys two tiers of services:
 
 **Core (always enabled):** `ssh-proxy`, `identity`, `provisioner`, `authz`
 
-**Extended (enabled by default since 2.0):** `api-server`, `session`, `frontend`, `authz`
+**Extended (enabled by default since 2.0):** `api-server`, `gateway`, `session`, `frontend`, `authz`
 
 **Optional (disabled by default, opt-in even in k8shell-bundle):** `sshShield`
 
@@ -55,7 +55,7 @@ The k8shell chart deploys two tiers of services:
 
 **Cluster-scoped RBAC follows the features** (organizations, node features, cluster-wide injection; see the README's "Permissions and minimal installations"). `organizations.enabled: false` renders `templates/provisioner/single-org-namespace.yaml` (the single organization's namespace and Role) instead of the organization-namespace ClusterRoles, and identity gets `singleOrganization`. The provisioner's namespaced rules (`k8shell.provisionerWorkspaceRules`) stay within Kubernetes' built-in `admin` role; the quota rules and `pods/resize` are optional (`organizations.defaultNamespace.quota`, `provisioner.liveResize`) so that a namespace admin can install. `k8shell/rbac-tests/run.sh` (helm only, run in CI) asserts which cluster-scoped objects each combination renders.
 
-**Organizations and roles:** identity has no built-in organization. `identity.organizations` (name, description, nodeSelectors, organization-scoped roles) and `identity.roles` (global roles besides the built-in `admin` and `org-admin`; defaults `developer`, `git-workspace`) are rendered into identity's config and created at startup if missing; node selectors are set only while an organization has none. Every entry of `identity.users` needs an `organization` declared there (`templates/validate.yaml`) and gets an onboarding rule with its organization, roles and sudo.
+**Organizations and roles:** identity has no built-in organization. `identity.organizations` (name, description, nodeSelectors, organization-scoped roles) and `identity.roles` (global roles besides the built-in `admin` and `org-admin`; defaults `local-standalone`, `local-inject`, `git-workspace`, plus `clusters`, `cluster-standalone` and `cluster-inject` added by `cm-identity.yaml` when `provisioner.clusters.enabled`; the default policies require the workspace roles of the owner, admins exempt, k8shell#73) are rendered into identity's config and created at startup if missing; node selectors are set only while an organization has none. Every entry of `identity.users` needs an `organization` declared there (`templates/validate.yaml`) and gets an onboarding rule with its organization, roles and sudo.
 
 **Identity providers (disabled by default):** `idpGithub`, `idpGoogle` — templates in `templates/idp-github/`, `templates/idp-google/`, using the chart's shared settings (certManager, grpc, authEnabled, imageRegistry, nats, postgresql). Enabled providers are appended to `identity.remoteProviders`; idpGithub also adds the `git-blueprints` ConfigMap (`files/git-blueprints/`) and makes `git-dev` the default custom blueprint.
 
@@ -65,7 +65,13 @@ JWT auth (`authEnabled: true`) is enforced across all gRPC endpoints. The `ident
 
 ### authz service
 
-`authz` (disabled by default, `authz.enabled: false`) is an OPA-based authorization sidecar on gRPC port 9011. It accepts requests from `ssh-proxy`, `provisioner`, `api-server`, and `identity`. The chart ships default policies (`files/policies/*.rego`, ConfigMap `authz-policies-default`); they hold no site-specific settings, permissions follow from roles (`admin`, `org-admin`, `<group>-admin`, `developer` for inject mode, `git-workspace` for repositories). `authz.policiesConfigMap` replaces the whole set with an external ConfigMap. `authz.defaultPolicy` is the inline rule used when no policy file matches. Policy tests: `k8shell/policy-tests/run.sh` (needs opa, jq). It shares the JWT private key with `identity`.
+`authz` (disabled by default, `authz.enabled: false`) is an OPA-based authorization sidecar on gRPC port 9011. It accepts requests from `ssh-proxy`, `provisioner`, `api-server`, `gateway`, and `identity`. The chart ships default policies (`files/policies/*.rego`, ConfigMap `authz-policies-default`); they hold no site-specific settings, permissions follow from roles (`admin`, `org-admin`, `<group>-admin`, `developer` for inject mode, `git-workspace` for repositories). `authz.policiesConfigMap` replaces the whole set with an external ConfigMap. `authz.defaultPolicy` is the inline rule used when no policy file matches. Policy tests: `k8shell/policy-tests/run.sh` (needs opa, jq). It shares the JWT private key with `identity`.
+
+### gateway service
+
+`gateway` (HTTP port 9060, no gRPC server) adds the user's stored credentials to the git, registry, Kubernetes and (with the redirect only) HTTPS API requests of workspaces with `credentials: proxy` (k8shell#76). Workspaces reach its Service directly; it has no Ingress, since it recognizes a workspace by its pod address. It is a gRPC client of `identity`, `authz` and `provisioner`, and reads the locked accounts from NATS. `gateway.enabled: false` leaves such workspaces without the credentials (the provisioner warns). `provisioner.credentials` is empty by default: `proxy` where the gateway can be used, `helpers` in users' clusters and without the gateway.
+
+`gateway.redirect.enabled` (off by default) has Cilium redirect the workspaces' connections to the gateway (port 9061) instead of pointing programs at it. It needs Cilium with `envoyConfig.enabled: true`; rendering fails without the `CiliumClusterwideEnvoyConfig` CRD. `templates/gateway/redirect-gateway.yaml` has the CA and shared secret (kept across upgrades through `lookup`, so tools that only render the chart need `caSecretName`), the Envoy listeners, and the ClusterRole for reading the nodes' Cilium addresses. The provisioner makes a `cilium-gw-<workspace>` policy per workspace; its listener names (`any`, `public`, `credentials`) must match the chart's and the gateway's `redirect.Access`.
 
 ### sshShield service
 

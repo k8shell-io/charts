@@ -61,6 +61,16 @@ obligations["org"] := input.subject.org if {
     not common.is_admin(input.subject)
 }
 
+# a non-admin who lists other users' workspaces (an org-admin, or a
+# <group>-admin) doesn't see full admins' workspaces: workspace_access.rego
+# protects them (common.protected_admin), so opening one would fail. The
+# enforcer leaves out the workspaces of every user holding one of these roles.
+obligations["exclude_roles"] := ["admin"] if {
+    input.action == "workspace:list"
+    count(common.group_admin_roles(input.subject.roles)) > 0
+    not common.is_admin(input.subject)
+}
+
 # a non-group-admin's listing is scoped to their own workspaces only
 obligations["username"] := input.subject.username if {
     input.action == "workspace:list"

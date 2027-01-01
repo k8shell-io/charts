@@ -1,0 +1,105 @@
+{{- if .Values.gateway.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  labels:
+    {{- include "k8shell.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gateway
+spec:
+  replicas: {{ .Values.gateway.replicas }}
+  selector:
+    matchLabels:
+      k8shell.io/app: gateway
+  template:
+    metadata:
+      annotations:
+        # restart when the configuration changes
+        checksum/config: {{ print (include (print $.Template.BasePath "/gateway/cm-gateway.yaml") .) | sha256sum }}
+      labels:
+        k8shell.io/app: gateway
+        {{- include "k8shell.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: gateway
+      {{- include "k8shell.imagePullSecrets" . | nindent 6 }}
+      containers:
+      - name: gateway
+        image: {{ .Values.gateway.image.repository }}:{{ .Values.gateway.image.tag }}
+        workingDir: /app
+        ports:
+        - containerPort: 9060
+          name: http
+        {{- if include "k8shell.gatewayRedirect" . }}
+        - containerPort: 9061
+          name: redirect
+        {{- end }}
+        readinessProbe:
+          httpGet:
+            path: /healthcheck
+            port: http
+          periodSeconds: 5
+        env:
+        {{- include "k8shell.secretEnv" (dict
+          "enabled" .Values.nats.enabled
+          "name" "NATS_K8SHELL_PASSWORD"
+          "secretDef" .Values.nats.password
+          "defaultSecret" "nats"
+          "context" .) | nindent 8
+        }}
+        {{- if include "k8shell.gatewayRedirect" . }}
+        - name: GATEWAY_REDIRECT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: gateway-redirect
+              key: secret
+        {{- end }}
+        volumeMounts:
+        - name: gateway-config
+          mountPath: /app/config
+          readOnly: true
+        - name: jwt
+          mountPath: /var/run/secrets/k8shell.io
+          readOnly: true
+        {{- if .Values.certManager.enabled }}
+        - name: ca-cert
+          mountPath: /etc/k8shell/ca
+          readOnly: true
+        {{- end }}
+        {{- if include "k8shell.gatewayRedirect" . }}
+        - name: redirect-ca
+          mountPath: /etc/k8shell/redirect-ca
+          readOnly: true
+        {{- end }}
+      volumes:
+      - name: gateway-config
+        configMap:
+          name: gateway-config
+      - name: jwt
+        projected:
+          sources:
+            - serviceAccountToken:
+                path: identity
+                audience: identity
+                expirationSeconds: {{ .Values.tokenExpiration }}
+            - serviceAccountToken:
+                path: authz
+                audience: authz
+                expirationSeconds: {{ .Values.tokenExpiration }}
+            - serviceAccountToken:
+                path: provisioner
+                audience: provisioner
+                expirationSeconds: {{ .Values.tokenExpiration }}
+      {{- if .Values.certManager.enabled }}
+      - name: ca-cert
+        secret:
+          secretName: k8shell-cluster-ca
+      {{- end }}
+      {{- if include "k8shell.gatewayRedirect" . }}
+      - name: redirect-ca
+        secret:
+          secretName: {{ .Values.gateway.redirect.caSecretName | default "gateway-redirect" }}
+          items:
+          - {key: tls.crt, path: tls.crt}
+          - {key: tls.key, path: tls.key}
+      {{- end }}
+{{- end }}

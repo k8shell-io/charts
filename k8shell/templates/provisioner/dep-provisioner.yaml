@@ -126,10 +126,27 @@ spec:
         - name: jwt-issuer
           mountPath: /run/secrets/jwt-issuer
           readOnly: true
+        {{- if include "k8shell.gatewayRedirect" . }}
+        - name: gateway-ca
+          mountPath: /etc/k8shell/gateway
+          readOnly: true
+        {{- end }}
+        {{- if (.Values.provisioner.clusters | default dict).enabled }}
+        - name: hostagent-client
+          mountPath: /etc/k8shell/hostagent
+          readOnly: true
+        {{- end }}
       volumes:
       - name: provisioner-config
         configMap:
           name: provisioner-config
+      {{- if include "k8shell.gatewayRedirect" . }}
+      - name: gateway-ca
+        secret:
+          secretName: {{ .Values.gateway.redirect.caSecretName | default "gateway-redirect" }}
+          items:
+          - {key: tls.crt, path: ca.crt}
+      {{- end }}
       - name: blueprint-files
         projected:
           sources:
@@ -175,6 +192,13 @@ spec:
       - name: ca-cert
         secret:
           secretName: k8shell-cluster-ca
+      {{- end }}
+      {{- with .Values.provisioner.clusters }}
+      {{- if .enabled }}
+      - name: hostagent-client
+        secret:
+          secretName: {{ .agentSecret | default "hostagent-client" }}
+      {{- end }}
       {{- end }}
       - name: jwt-issuer
         projected:

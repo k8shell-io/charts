@@ -33,10 +33,20 @@ allow if {
 # --- role:list obligations ---
 
 # only full admins may also see global (org-less) roles alongside org-scoped
-# ones; absent is treated as "false" for everyone else
+# ones in a role list; absent is treated as "false" for everyone else
 obligations["global_roles"] := "true" if {
     input.action == "role:list"
     common.is_admin(input.subject)
+}
+
+# a roles picker (purpose "assign", k8shell#74) offers every role a blueprint
+# or cluster plan may name, the global ones included, so org-admins see them
+# there too; the organization's own role list stays without them
+obligations["global_roles"] := "true" if {
+    input.action == "role:list"
+    input.resource.attributes.purpose == "assign"
+    common.is_org_admin(input.subject)
+    not common.is_admin(input.subject)
 }
 
 # every non-admin listing (org-admins and <group>-admins alike) is scoped to

@@ -14,7 +14,7 @@ Helm charts for [k8shell](https://k8shell.io) — Cloud-native Development Envir
 
 | Chart | Description |
 |-------|-------------|
-| [k8shell](./k8shell) | The k8shell platform in one chart (2.x): the services (ssh-proxy, identity, provisioner, authz, api-server, session, frontend, sshShield), PostgreSQL (single instance, CloudNativePG cluster or external), NATS, the GitHub and Google identity providers, default authz policies and blueprints. |
+| [k8shell](./k8shell) | The k8shell platform in one chart (2.x): the services (ssh-proxy, identity, provisioner, authz, api-server, gateway, session, frontend, sshShield), PostgreSQL (single instance, CloudNativePG cluster or external), NATS, the GitHub and Google identity providers, default authz policies and blueprints. |
 | [k8shell-bundle](./k8shell-bundle) | Umbrella chart deploying k8shell 1.x together with PostgreSQL, NATS, and Vault-backed secrets as ArgoCD Applications. Frozen at 0.7.x, replaced by k8shell 2.x. |
 | [idp-github](./idp-github) | GitHub Identity Provider — authenticates users via GitHub OAuth. |
 | [idp-gitlab](./idp-gitlab) | GitLab Identity Provider — authenticates users via GitLab OAuth. |
@@ -147,7 +147,9 @@ provisioner:
 
 On clusters with Cilium, workspaces also need CiliumNetworkPolicies, which
 Cilium doesn't add to `admin` by default: a cluster admin aggregates them
-first. `k8shell/rbac-tests/run.sh` checks which cluster-scoped objects each
+first. Clusters (`provisioner.clusters.enabled`, default
+`false`) add rights on Kamaji's TenantControlPlanes, which `admin` doesn't
+include either. `k8shell/rbac-tests/run.sh` checks which cluster-scoped objects each
 combination renders. `bin/quickstart.sh` finds out which of these
 installations your permissions allow and sets the values for you.
 

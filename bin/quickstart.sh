@@ -858,7 +858,6 @@ helm upgrade --install k8shell "$CHART_REF" \
   --set identity.users[0].publicKey="$adminKey" \
   --set identity.users[0].sudo="true" \
   --set identity.users[0].roles[0]=admin \
-  --set identity.users[0].roles[1]=developer \
   --set identity.users[0].organization=default \
   --set identity.users[0].shell="/bin/bash" \
   ${adminPasswordHash:+--set-string identity.users[0].password="$adminPasswordHash"} \

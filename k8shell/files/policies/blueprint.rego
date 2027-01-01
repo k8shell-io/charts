@@ -39,9 +39,18 @@ allow if {
     common.is_admin(input.subject)
 }
 
-# org-admins can write blueprints; the org a blueprint is scoped to is
-# carried by the RPC request, not this policy input
+# org-admins can write blueprints. When the request names the organization
+# written to (an organization's roles on a global blueprint, k8shell#74), it
+# must be their own; otherwise the org a blueprint is scoped to is carried by
+# the RPC request, not this policy input
 allow if {
     input.action == "blueprints:write"
     common.is_org_admin(input.subject)
+    object.get(input.resource, ["attributes", "org"], "") == ""
+}
+
+allow if {
+    input.action == "blueprints:write"
+    common.is_org_admin(input.subject)
+    input.resource.attributes.org == input.subject.org
 }
