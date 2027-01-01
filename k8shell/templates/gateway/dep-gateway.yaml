@@ -1,4 +1,4 @@
-{{- if .Values.gateway.enabled }}
+{{- if .Values.apiServer.enabled }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -46,6 +46,11 @@ spec:
           "defaultSecret" "nats"
           "context" .) | nindent 8
         }}
+        - name: GATEWAY_LINK_KEY
+          valueFrom:
+            secretKeyRef:
+              name: gateway-links
+              key: key
         {{- if include "k8shell.gatewayRedirect" . }}
         - name: GATEWAY_REDIRECT_SECRET
           valueFrom:

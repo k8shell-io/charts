@@ -1,0 +1,37 @@
+{{- /* Workspaces in users' clusters reach the gateway here (k8shell#78). It serves
+     them only, each with a token of its pod that the cluster confirms. Transfers
+     of git and streams of kubectl are long and large, so nginx must not buffer
+     them, nor end them after its default minute. */}}
+{{- if include "k8shell.gatewayClusters" . }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gateway-clusters
+  labels:
+    {{- include "k8shell.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gateway
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: {{ (.Values.ingress | default dict).className | default "k8shell-ingress" }}
+  rules:
+    - host: "{{ .Values.frontend.host }}"
+      http:
+        paths:
+          - path: /credentials/
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway
+                port:
+                  number: 9060
+  tls:
+    - hosts:
+        - "{{ .Values.frontend.host }}"
+      secretName: ingress-tls
+{{- end }}

@@ -70,10 +70,6 @@ data:
     {{- end }}
     {{- end }}
 
-    {{- with .Values.provisioner.credentials }}
-    credentials: {{ . }}
-
-    {{- end }}
     {{- /* Workspace run schedules: only the settings that are set, the provisioner
     defaults the rest (enforce, 30s, local zone, 1h). */}}
     {{- with .Values.provisioner.schedule }}
@@ -168,7 +164,6 @@ data:
 
     k8shellCapabilities:
       apiServerEnabled: {{ .Values.apiServer.enabled }}
-      gatewayEnabled: {{ .Values.gateway.enabled }}
       {{- if include "k8shell.gatewayRedirect" . }}
       gatewayRedirect:
         enabled: true
@@ -178,7 +173,6 @@ data:
       {{- end }}
       saToken:
         enabled: {{ .Values.provisioner.saToken.enabled }}
-        cacheTokens: {{ .Values.provisioner.saToken.cacheTokens }}
       shells:
         allowSessionDetach: {{ .Values.provisioner.shells.allowSessionDetach }}
         detachedTTL: {{ .Values.provisioner.shells.detachedTTL }}

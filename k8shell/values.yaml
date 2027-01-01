@@ -459,17 +459,6 @@ provisioner:
   # injectNamespaces:
   #   - default
 
-  # credentials is how workspaces use their user's stored credentials, unless
-  # their blueprint says:
-  # helpers: tools in the workspace get the credentials
-  # proxy: the credentials stay out of the workspace; the gateway adds them to
-  #   its requests. A workspace that can't use the gateway runs without them
-  # Empty: proxy, and helpers where the gateway can't be used (workspaces in
-  # users' clusters, gateway.enabled: false).
-  # A policy can enforce it with the obligation "patch:/credentials". Existing
-  # workspaces keep what they were created with.
-  credentials: ""
-
   # injectDevrun: hot reload in injected workspaces. When a workspace is
   # injected into a workload, its first container is wrapped in devrun (shipped
   # in the k8shelld image), so the workspace can run a new build of the service
@@ -598,12 +587,10 @@ provisioner:
     # allowUnlimittedTTL allows clients to set unlimited TTL for detached sessions
     allowUnlimittedTTL: false
 
-  # saToken configures the SA token credential helper for workspace Kubernetes access.
+  # saToken is the workspaces' access to the Kubernetes API with their user's
+  # service account, through the gateway.
   saToken:
-    # enabled controls whether the SA token credential helper is active
     enabled: true
-    # cacheTokens controls whether retrieved tokens are cached to avoid redundant API server calls
-    cacheTokens: false
 
   # extra environment variables to inject into the provisioner pod.
   # names must not conflict with reserved variables:
@@ -684,8 +671,14 @@ provisioner:
       enabled: false
       # where k8shelld in a cluster reaches the API Server: the installation's
       # address as the clusters' workers reach it, usually the Console's
-      # public HTTPS URL. Empty: workspaces in clusters work without it
-      # (no git credentials, profile or session sharing from the API Server)
+      # public HTTPS URL. The users' stored credentials stay out of the
+      # workspaces: they use the gateway, for git and the user's clusters, at
+      # the path /credentials/ of this URL. The chart's ingress has it for
+      # frontend.host; an ingress of your own must lead it to the Service
+      # gateway, port 9060, without a limit on the size and time of requests
+      # (Traefik: respondingTimeouts.readTimeout of the entry point, 60s by
+      # default). Empty: workspaces in clusters work without the API Server
+      # and the gateway (no git credentials, profile or session sharing)
       apiServerURL: ""
       # PEM CA bundle k8shelld in a cluster trusts for apiServerURL besides
       # the system's, when the installation's certificate comes from a
@@ -741,13 +734,6 @@ apiServer:
   localProvider:
     enabled: false
 
-  # gitProxy forwards git traffic of workspaces with the user's stored
-  # credentials. It connects to public addresses only; allowedCIDRs lists the
-  # internal networks of git servers it may connect to as well, e.g.
-  # ["10.20.0.0/24"].
-  gitProxy:
-    allowedCIDRs: []
-
   # infraVersionsConfigMap is the name of an existing ConfigMap holding version
   # info for infra services (e.g. postgresql, nats), mounted into api-server at
   # /app/infra-versions. Empty: the chart's own k8shell-infra-versions, with the
@@ -760,12 +746,11 @@ apiServer:
     frontendHost: https://app.k8shell.dev
 
 # gateway adds the user's stored credentials to the git, registry and Kubernetes
-# requests of workspaces with "credentials: proxy" (see provisioner.credentials),
-# so that the credentials never enter the workspace. With the redirect below it
-# does the same for the users' credentials for other HTTPS APIs.
-# Requires apiServer and nats.
+# requests of workspaces, so that the credentials never enter the workspace. With
+# the redirect below it does the same for the users' credentials for other HTTPS
+# APIs. Workspaces in users' clusters use it too, see
+# provisioner.clusters.workspaces.apiServerURL. It is installed with apiServer.
 gateway:
-  enabled: true
   replicas: 1
   image:
     repository: registry.k8shell.io/k8shell-base/gateway
@@ -789,8 +774,8 @@ gateway:
     kubernetesPort: 6443
 
   # The gateway connects to public addresses only; allowedCIDRs lists the
-  # internal networks of git servers, registries and other APIs it may connect
-  # to as well, e.g. ["10.20.0.0/24"].
+  # internal networks of git servers (and their Git LFS storage), registries
+  # and other APIs it may connect to as well, e.g. ["10.20.0.0/24"].
   git:
     allowedCIDRs: []
   registry:

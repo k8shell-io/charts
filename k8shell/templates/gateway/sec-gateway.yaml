@@ -1,0 +1,17 @@
+{{- if .Values.apiServer.enabled }}
+{{- $old := (lookup "v1" "Secret" .Release.Namespace "gateway-links") | default dict }}
+{{- $data := $old.data | default dict }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: gateway-links
+  labels:
+    {{- include "k8shell.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gateway
+type: Opaque
+data:
+  # what the links for Git LFS transfers are encrypted with, the same for all
+  # replicas; an upgrade keeps it. Made by each render without a cluster, which
+  # ends the links given out before.
+  key: {{ $data.key | default (randAlphaNum 48 | b64enc) }}
+{{- end }}
